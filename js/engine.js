@@ -16,7 +16,6 @@ var bgLayer, playBtn, nextBtn, prevBtn, selectBtn, cam, light;
 var car, carMesh;
 
 const step = 1 / 120;
-const maxSpeed = 88;
 const frames = [[]];
 let islandMesh, islandMeshMat;
 
@@ -277,43 +276,20 @@ var createCarSelectScene = function() {
     return carSelectScene;
 };
 
-// Count rolls immediately, including any strike/spare bonuses earned so far.
-function runningScore(frames) {
-    return frames.reduce((total, rolls, i) => {
-        const bonus = i === 9 ? 0 : rolls[0] === 10 ? 2 : rolls[0] + rolls[1] === 10 ? 1 : 0;
-        const following = frames.slice(i + 1, i + 3).flat();
-        return total + rolls.concat(following.slice(0, bonus)).reduce((sum, n) => sum + n, 0);
-    }, 0);
-}
-
 function updateBoard(done = false) {
     const board = document.getElementById("scoreboard");
     const rolls = frames[frames.length - 1];
     const status = done ? "Final" : "Frame " + frames.length + " | Roll " + (rolls.length + 1);
-    board.firstElementChild.textContent = status + "    |    Score: " + runningScore(frames);
+    board.firstElementChild.textContent = status + "    |    Score: " + Bowling.runningScore(frames);
     const cells = sheet.querySelectorAll("section:not(:first-child)");
-    let cumulative = 0;
+    const totals = Bowling.frameTotals(frames, done);
     Array.from(cells).forEach((cell, i) => {
         const rolls = frames[i] || [];
-        const marks = rolls.map((n, j) => {
-            const second = j === 1 && rolls[0] !== 10 || j === 2 && rolls[0] === 10 && rolls[1] !== 10;
-            if (second && rolls[j - 1] + n === 10) return "/";
-            return n === 10 ? "X" : n || "-";
-        });
-        if (i < 9 && rolls[0] === 10) marks.unshift("-");
+        const marks = Bowling.rollMarks(rolls, i);
         Array.from(cell.querySelectorAll("span")).forEach((box, j) => {
             box.textContent = marks[j] ?? "";
         });
-        // Leave the frame total blank until its bonus rolls are known.
-        const strike = rolls[0] === 10;
-        const spare = rolls[0] + rolls[1] === 10;
-        const bonus = strike ? 2 : spare ? 1 : 0;
-        const following = frames.slice(i + 1, i + 3).flat();
-        const settled = i === 9 ? done : (strike || rolls.length === 2) && following.length >= bonus;
-        if (settled) {
-            cumulative += rolls.concat(following.slice(0, bonus)).reduce((sum, n) => sum + n, 0);
-        }
-        cell.lastElementChild.textContent = settled ? cumulative : "";
+        cell.lastElementChild.textContent = totals[i] ?? "";
         cell.classList.toggle("current", !done && i === frames.length - 1);
     });
 }
@@ -485,19 +461,12 @@ function addGameLogic() {
                     count++;
                 }
             }
-            const rolls = frames[frames.length - 1];
-            rolls.push(count);
-            let reset = !pins.length;
-            if (frames.length === 10) {
-                done = rolls.length === 3 || (rolls.length === 2 && rolls[0] + rolls[1] < 10);
-            } else if (reset || rolls.length === 2) {
-                frames.push([]);
-                reset = true;
-            }
+            const result = Bowling.recordRoll(frames, count, pins.length);
+            done = result.done;
             updateBoard(done);
             if (!done) {
                 carMesh.dispose();
-                startRoll(reset);
+                startRoll(result.reset);
             }
         }
 
@@ -506,10 +475,7 @@ function addGameLogic() {
             if (done || elapsed) return;
             const body = carMesh.physicsImpostor;
             const velocity = body.getLinearVelocity();
-            if (keys.has("w")) velocity.z = Math.min(maxSpeed, velocity.z + 90 * step);
-            const direction = Number(keys.has("d")) - Number(keys.has("a"));
-            const x = carMesh.position.x;
-            velocity.x = (Math.max(-26, Math.min(26, x + direction * 45 * step)) - x) / step;
+            Bowling.drive(velocity, carMesh.position.x, keys, step);
             body.setLinearVelocity(velocity);
         });
         gameScene.onAfterPhysicsObservable.add(() => {
