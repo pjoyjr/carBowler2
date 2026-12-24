@@ -80,8 +80,13 @@ body { background: var(--night); color: var(--cream); font: bold 16px Arial, san
 #home, #garage { position: fixed; inset: 0; z-index: 1; }
 #home { padding-left: 7vw; background: linear-gradient(90deg,#00112480, transparent 60%); }
 #home:not([hidden]) { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
-.tag, .badge, #number, #entry-title { text-transform: uppercase; color: var(--ice); font: 900 clamp(12px,1.2vw,19px) Arial,sans-serif; letter-spacing: .18em; }
-.tag:before { content: ''; display: inline-block; width: 3em; height: .8em; background: repeating-linear-gradient(110deg,var(--orange) 0 6px,transparent 6px 10px); margin-right: .7em; }
+.badge, #number, #entry-title { text-transform: uppercase; color: var(--ice); font: 900 clamp(12px,1.2vw,19px) Arial,sans-serif; letter-spacing: .18em; }
+#studio {
+    position: fixed; inset: 0; z-index: 3; width: 100%; height: 100%;
+    background: black; color: white; border: 0; padding: 0;
+    font: 500 clamp(28px, 6vw, 88px) "Segoe UI", system-ui, sans-serif;
+    letter-spacing: .055em;
+}
 h1, #vehicle, .go { font-family: Impact, 'Arial Black', sans-serif; font-weight: 1000; text-transform: uppercase; }
 h1 { transform: skew(-10deg) rotate(-4deg); font-size: min(9vw,17vh); line-height: .89; letter-spacing: -.055em; margin: .2em 0 .48em; text-shadow: 0 .055em #b64115, 0 .1em #041020; }
 h1 em { font-style: normal; color: var(--orange); }

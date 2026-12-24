@@ -179,11 +179,24 @@ const start = document.getElementById("play");
 const race = document.getElementById("race");
 start.disabled = false;
 start.textContent = "Play";
+const studio = document.getElementById("studio");
+let studioTimer;
 start.onclick = () => {
+    home.hidden = true;
+    studio.hidden = false;
+    studio.focus({ preventScroll: true });
+    studioTimer = setTimeout(finishIntro, 2000);
+};
+studio.onclick = finishIntro;
+
+function finishIntro() {
+    clearTimeout(studioTimer);
+    studio.hidden = true;
+    home.hidden = false;
     showInitials("");
     entry.showModal();
     selectCharacter(0);
-};
+}
 
 function createMainMenuScene() {
     home.hidden = false;
