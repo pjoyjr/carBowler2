@@ -98,6 +98,32 @@ var formatBtn = function(button) {
     button.children[0].color = "white";
 };
 
+const entry = document.getElementById("entry");
+const initials = document.getElementById("initials");
+initials.addEventListener("input", () => {
+    initials.value = initials.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3);
+    entry.querySelector("button").disabled = initials.value.length !== 3;
+});
+entry.querySelector("form").addEventListener("submit", event => {
+    event.preventDefault();
+    document.getElementById("player").textContent = initials.value;
+    entry.close();
+    currScene = 1;
+});
+
+const sheet = document.getElementById("sheet");
+for (let frame = 1; frame <= 10; frame++) {
+    const cell = document.createElement("section");
+    const title = document.createElement("header");
+    title.textContent = frame;
+    const boxes = document.createElement("div");
+    for (let j = 0; j < (frame === 10 ? 3 : 2); j++) {
+        boxes.append(document.createElement("span"));
+    }
+    cell.append(title, boxes, document.createElement("b"));
+    sheet.append(cell);
+}
+
 var createMainMenuScene = function() {
     mainMenuScene = new BABYLON.Scene(engine);
     mainMenuScene.createDefaultCameraOrLight(true, true, true);
@@ -109,7 +135,9 @@ var createMainMenuScene = function() {
     formatBtn(playBtn);
     playBtn.top = "42%";
     playBtn.onPointerUpObservable.add(function() {
-        currScene = 1;
+        initials.value = "";
+        entry.querySelector("button").disabled = true;
+        entry.showModal();
     });
     mainMenuGUI.addControl(playBtn);
 
@@ -202,7 +230,8 @@ function updateBoard(done = false) {
     const rolls = frames[frames.length - 1];
     const status = done ? "Final" : "Frame " + frames.length + " | Roll " + (rolls.length + 1);
     board.firstElementChild.textContent = status + "    |    Score: " + runningScore(frames);
-    const cells = board.lastElementChild.children;
+    const cells = sheet.querySelectorAll("section:not(:first-child)");
+    let cumulative = 0;
     Array.from(cells).forEach((cell, i) => {
         const rolls = frames[i] || [];
         const marks = rolls.map((n, j) => {
@@ -211,7 +240,19 @@ function updateBoard(done = false) {
             return n === 10 ? "X" : n || "-";
         });
         if (i < 9 && rolls[0] === 10) marks.unshift("-");
-        cell.textContent = marks.join(" | ");
+        Array.from(cell.querySelectorAll("span")).forEach((box, j) => {
+            box.textContent = marks[j] ?? "";
+        });
+        // Leave the frame total blank until its bonus rolls are known.
+        const strike = rolls[0] === 10;
+        const spare = rolls[0] + rolls[1] === 10;
+        const bonus = strike ? 2 : spare ? 1 : 0;
+        const following = frames.slice(i + 1, i + 3).flat();
+        const settled = i === 9 ? done : (strike || rolls.length === 2) && following.length >= bonus;
+        if (settled) {
+            cumulative += rolls.concat(following.slice(0, bonus)).reduce((sum, n) => sum + n, 0);
+        }
+        cell.lastElementChild.textContent = settled ? cumulative : "";
         cell.classList.toggle("current", !done && i === frames.length - 1);
     });
 }

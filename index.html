@@ -14,21 +14,36 @@
     <style>
         #scoreboard {
             position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
-            width: min(94%, 620px); background: #071a36ed; color: white;
+            background: #071a36ed; color: white;
             text-align: center; font: bold clamp(12px, 2vw, 18px) system-ui;
-            border-radius: 10px; padding: 8px 0; pointer-events: none;
+            border-radius: 10px; padding: 8px 0 0; pointer-events: none;
         }
-        #scoreboard div { display: grid; grid-template-columns: repeat(9, 1fr) 1.6fr; margin-top: 6px; counter-reset: frame; }
-        #scoreboard span { border-left: 1px solid #ffffff40; white-space: nowrap; }
+        #scoreboard { width: min(96%, 840px); overflow: hidden; }
+        #sheet { display: grid; grid-template-columns: 1.6fr repeat(9, 1fr) 1.4fr; margin-top: 8px; gap: 1px; font-size: clamp(10px, 2vw, 18px); }
+        #sheet section { background: #f5faff; color: #102440; }
+        #sheet header { background: #314663; color: white; padding: 4px 0; font-size: .85em; }
+        #sheet .current { background: #fff2bf; }
+        #sheet .current header { background: #ffda54; color: #102440; }
+        #sheet div { display: flex; justify-content: end; }
+        #sheet span { width: 35%; line-height: 1.5; height: 1.5em; border: solid #65758a; border-width: 0 0 1px 1px; }
+        #sheet b { display: block; line-height: 2; min-height: 2em; }
+        #sheet #player { line-height: 3.5; letter-spacing: .06em; }
+        dialog { background: #081a38; color: white; border: 3px solid #66eeff; border-radius: 14px;
+            padding: 32px 24px; text-align: center; font: bold 16px monospace; box-shadow: 0 0 32px #00d5ff55; }
+        dialog::backdrop { background: #030b20cf; }
+        dialog label { display: block; color: #72efff; letter-spacing: .12em; }
+        dialog input { display: block; box-sizing: content-box; width: 4.5ch; padding: 0 0 0 .5ch; margin: 24px auto;
+            background: repeating-linear-gradient(90deg, #ffdb58 0 1ch, transparent 1ch 1.5ch) bottom center / 4.5ch 4px no-repeat;
+            color: #ffdb58; border: none; outline: none; font: bold 52px/1.4 monospace; letter-spacing: .5ch; }
+        dialog button { background: #ffdb58; color: #091938; border: 0; padding: 12px 20px; border-radius: 6px; font: inherit; cursor: pointer; }
+        dialog button:disabled { opacity: .45; cursor: default; }
+        dialog p { font-size: 13px; color: #c6d9f4; }
         #score-toggle {
             position: fixed; bottom: 16px; right: 16px; z-index: 1;
             background: #071a36ed; color: white; border: 1px solid #ffffff50;
             border-radius: 8px; padding: 10px 14px; font: 600 14px system-ui; cursor: pointer;
         }
         #score-toggle kbd { color: #071a36; background: #ffde66; padding: 2px 6px; border-radius: 4px; margin-right: 6px; }
-        @media (max-width: 480px) { #scoreboard div { grid-template-columns: repeat(5, 1fr); row-gap: 6px; } }
-        #scoreboard span::before { counter-increment: frame; content: counter(frame); display: block; font-size: 11px; color: #b4cbea; }
-        #scoreboard .current { color: #ffde66; background: #ffffff18; }
         html,
         body {
             overflow: hidden;
@@ -48,7 +63,18 @@
 
 <body>
     <button hidden id="score-toggle" aria-controls="scoreboard" aria-expanded="false" aria-keyshortcuts="F"><kbd>F</kbd> <span>Show scoreboard</span></button>
-    <aside id="scoreboard" hidden><strong aria-live="polite"></strong><div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></aside>
+    <dialog id="entry" aria-labelledby="entry-title">
+        <form>
+            <label id="entry-title" for="initials">ENTER YOUR INITIALS</label>
+            <input id="initials" autofocus required pattern="[A-Z0-9]{3}" autocomplete="off" spellcheck="false" aria-describedby="entry-help">
+            <p id="entry-help">3 letters or numbers</p>
+            <button disabled>CHOOSE CAR &gt;</button>
+        </form>
+    </dialog>
+    <aside id="scoreboard" hidden>
+        <strong aria-live="polite"></strong>
+        <div id="sheet"><section><header>Player</header><b id="player"></b></section></div>
+    </aside>
     <canvas id="renderCanvas"></canvas>
     <script src="js/engine.js"></script>
 </body>
