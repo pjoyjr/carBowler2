@@ -175,12 +175,17 @@ for (let frame = 1; frame <= 10; frame++) {
 
 const home = document.getElementById("home");
 const garage = document.getElementById("garage");
-const start = document.getElementById("play");
+const start = document.getElementById("start");
+const mainMenu = document.getElementById("main-menu");
+const play = document.getElementById("play");
 const race = document.getElementById("race");
 start.disabled = false;
-start.textContent = "Play";
+start.focus({ preventScroll: true });
 const studio = document.getElementById("studio");
 let studioTimer;
+home.addEventListener("click", event => {
+    if (!start.hidden && !start.contains(event.target)) start.click();
+});
 start.onclick = () => {
     home.hidden = true;
     studio.hidden = false;
@@ -193,10 +198,21 @@ function finishIntro() {
     clearTimeout(studioTimer);
     studio.hidden = true;
     home.hidden = false;
+    start.hidden = true;
+    mainMenu.hidden = false;
+    play.focus({ preventScroll: true });
+}
+
+if (location.hash === "#menu") {
+    history.replaceState(null, "", location.pathname + location.search);
+    finishIntro();
+}
+
+play.onclick = () => {
     showInitials("");
     entry.showModal();
     selectCharacter(0);
-}
+};
 
 function createMainMenuScene() {
     home.hidden = false;
@@ -390,13 +406,45 @@ function addGameLogic() {
         toggle.setAttribute("aria-expanded", String(!board.hidden));
         toggle.lastElementChild.textContent = board.hidden ? "Show scoreboard" : "Hide scoreboard";
     };
-    window.addEventListener("keydown", e => {
-        if (!e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === "f") toggle.click();
-    });
     const keys = new Set();
-    window.addEventListener("keydown", e => keys.add(e.key.toLowerCase()));
-    window.addEventListener("keyup", e => keys.delete(e.key.toLowerCase()));
+    const controls = Menu.keys;
+    const boost = document.getElementById("boost");
+    const pause = document.getElementById("pause");
+    const menu = document.getElementById("menu-open");
+    menu.hidden = boost.hidden = false;
+    let boostTime = 0;
+    boost.onclick = () => {
+        if (elapsed || done || pause.open) return;
+        boostTime = 1.25;
+        boost.disabled = true;
+        boost.textContent = "Boost active";
+        Menu.sound("boost");
+    };
+    const driving = { Accelerate: "w", Left: "a", Right: "d" };
+    window.addEventListener("keydown", e => {
+        if (pause.open || e.ctrlKey || e.altKey || e.metaKey) return;
+        if (e.key === "Escape" && !done) {
+            keys.clear();
+            menu.click();
+            return;
+        }
+        const key = e.key.toLowerCase();
+        if (!Object.values(controls).includes(key)) return;
+        e.preventDefault();
+        if (e.repeat) return;
+        if (key === controls.Scoreboard) toggle.click();
+        if (key === controls.Boost) boost.click();
+        for (const action in driving) {
+            if (key === controls[action]) keys.add(driving[action]);
+        }
+    });
+    window.addEventListener("keyup", e => {
+        for (const action in driving) {
+            if (e.key.toLowerCase() === controls[action]) keys.delete(driving[action]);
+        }
+    });
     window.addEventListener("blur", () => keys.clear());
+    pause.onclose = () => keys.clear();
     const pins = [];
     let elapsed = 0, done = false;
     updateBoard();
@@ -425,11 +473,18 @@ function addGameLogic() {
                     }
                 }
             }
-            elapsed = 0;
+            elapsed = boostTime = 0;
+            boost.disabled = false;
+            boost.textContent = (controls.Boost === " " ? "Space" : controls.Boost.toUpperCase()) + " / Boost";
             carMesh = BABYLON.MeshBuilder.CreateSphere("carMesh", { diameter: 10 }, gameScene);
             carMesh.isVisible = false;
             carMesh.position.set(0, 18, -180);
             carMesh.physicsImpostor = new BABYLON.PhysicsImpostor(carMesh, BABYLON.PhysicsImpostor.SphereImpostor, carPHYSICS, gameScene);
+            let hit = false;
+            carMesh.physicsImpostor.registerOnPhysicsCollide(pins.map(pin => pin.physicsImpostor), () => {
+                if (!hit) Menu.sound("pins");
+                hit = true;
+            });
             car.position.copyFrom(carMesh.position);
             cam.position.set(0, 40, -250);
             cam.lockedTarget = carMesh;
@@ -446,7 +501,9 @@ function addGameLogic() {
             const result = Bowling.recordRoll(frames, count, pins.length);
             done = result.done;
             updateBoard(done);
-            if (!done) {
+            if (done) {
+                Menu.finish(playerName, Bowling.runningScore(frames), vehicleNames[carSelectNum]);
+            } else {
                 carMesh.dispose();
                 startRoll(result.reset);
             }
@@ -458,7 +515,11 @@ function addGameLogic() {
             if (done || elapsed) return;
             const body = carMesh.physicsImpostor;
             const velocity = body.getLinearVelocity();
-            Bowling.drive(velocity, carMesh.position.x, keys, step);
+            Bowling.drive(velocity, carMesh.position.x, keys, step, boostTime > 0);
+            if (boostTime > 0) {
+                boostTime -= step;
+                if (boostTime <= 0) boost.textContent = "Boost used";
+            }
             body.setLinearVelocity(velocity);
         });
         gameScene.onAfterPhysicsObservable.add(() => {
@@ -466,6 +527,8 @@ function addGameLogic() {
             car.position.copyFrom(carMesh.position);
             if (!elapsed && car.position.z < 25 && car.position.y > 5) return;
             if (!elapsed) {
+                boost.disabled = true;
+                boost.textContent = "Airborne";
                 cam.position.set(-45, 120, -20);
                 cam.lockedTarget = islandMesh;
             }
@@ -510,6 +573,7 @@ BABYLON.SceneLoader.ShowLoadingScreen = false;
 var activeScene = createMainMenuScene();
 
 engine.runRenderLoop(function() {
+    if (state === 2 && document.getElementById("pause").open) return;
     activeScene.render();
     if (state != currScene) {
         // All scenes share the canvas. Only the visible one should receive input.
