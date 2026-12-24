@@ -243,10 +243,10 @@ play.onclick = () => {
 function createMainMenuScene() {
     home.hidden = false;
     garage.hidden = true;
+    if (mainMenuScene) mainMenuScene.metadata.needsFrame = true;
     document.body.className = "title";
     if (!mainMenuScene) {
-        mainMenuScene = new BABYLON.Scene(engine);
-        mainMenuScene.createDefaultCameraOrLight();
+        mainMenuScene = createTitleScene(engine);
     }
     return mainMenuScene;
 }
@@ -540,7 +540,7 @@ var activeScene = createMainMenuScene();
 
 engine.runRenderLoop(function() {
     if (state === 2 && document.getElementById("pause").open) return;
-    activeScene.render();
+    if (activeScene !== mainMenuScene || mainMenuScene.metadata.needsFrame) activeScene.render();
     if (state != currScene) {
         // All scenes share the canvas. Only the visible one should receive input.
         activeScene.detachControl();
@@ -562,4 +562,5 @@ engine.runRenderLoop(function() {
 // Resize
 window.addEventListener("resize", function() {
     engine.resize();
+    mainMenuScene.metadata.needsFrame = true;
 });

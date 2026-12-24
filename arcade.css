@@ -74,8 +74,7 @@ body {
 
 :root { --orange: #ff762c; --ice: #55f5ed; --night: #06172b; --cream: #fff3ce; }
 body { background: var(--night); color: var(--cream); font: bold 16px Arial, sans-serif; }
-.title { background: #031327 url(texture/title.png) center / cover no-repeat; }
-.title canvas { visibility: hidden; }
+.title { background: #031327; }
 .workshop {
     background: #091728 url(texture/garage-baked.png) center / cover no-repeat;
 }
@@ -83,7 +82,7 @@ body { background: var(--night); color: var(--cream); font: bold 16px Arial, san
     .workshop { background-size: auto 136.1111vw; }
 }
 #home, #garage { position: fixed; inset: 0; z-index: 1; }
-#home { padding-left: 7vw; background: linear-gradient(90deg,#00112480, transparent 60%); }
+#home { padding-left: 7vw; background: linear-gradient(90deg,#001124f5, #001124c9 26%, transparent 61%); }
 #home:not([hidden]) { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
 .badge, #number, #entry-title { text-transform: uppercase; color: var(--ice); font: 900 clamp(12px,1.2vw,19px) Arial,sans-serif; letter-spacing: .18em; }
 #studio {
@@ -119,7 +118,6 @@ button:disabled { opacity: .6; }
 #sheet header { background: #12415a; }
 #sheet .current { background: #ffe4c6; }
 @media (max-aspect-ratio: 6/5) {
-    .title { background-position: 70% center; }
     #home { background: linear-gradient(0deg,#001025 0%,#001025ba 30%,transparent 70%); padding-bottom: 5vh; }
     #home:not([hidden]) { justify-content: end; }
     h1 { font-size: min(14vw,13vh); }
