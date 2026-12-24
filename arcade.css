@@ -187,6 +187,8 @@ button:disabled { opacity: .6; }
 #main-menu #play:hover { background: var(--cream); }
 #home:has(#main-menu:not([hidden])) h1 { font-size: min(7vw, 12vh); }
 #start { font-size: clamp(16px, 2vw, 30px); }
+#home:has(#start:enabled:not([hidden])) { cursor: pointer; }
+#start::after { content: none; }
 @media (max-height: 400px) {
     #home:has(#main-menu:not([hidden])) h1 { display: none; }
 }

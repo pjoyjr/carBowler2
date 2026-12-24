@@ -183,6 +183,9 @@ start.disabled = false;
 start.focus({ preventScroll: true });
 const studio = document.getElementById("studio");
 let studioTimer;
+home.addEventListener("click", event => {
+    if (!start.hidden && !start.contains(event.target)) start.click();
+});
 start.onclick = () => {
     home.hidden = true;
     studio.hidden = false;
