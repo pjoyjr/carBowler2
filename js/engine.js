@@ -16,7 +16,6 @@ var bgLayer, playBtn, nextBtn, prevBtn, selectBtn, cam, light;
 var car, carMesh;
 
 const step = 1 / 120;
-const maxSpeed = 88;
 const frames = [[]];
 let islandMesh, islandMeshMat;
 
@@ -98,6 +97,93 @@ var formatBtn = function(button) {
     button.children[0].color = "white";
 };
 
+const entry = document.getElementById("entry");
+const slots = document.querySelectorAll("#initials span");
+const characters = document.getElementById("characters");
+const erase = document.getElementById("erase");
+const proceed = document.getElementById("continue");
+let playerName = "";
+let cursor = 0;
+
+function showInitials(name) {
+    playerName = name;
+    slots.forEach((slot, i) => {
+        slot.textContent = name[i] || "";
+        slot.classList.toggle("active", i === name.length);
+    });
+    erase.disabled = !name.length;
+    proceed.disabled = name.length !== slots.length;
+}
+
+function selectCharacter(index) {
+    characters.children[cursor].tabIndex = -1;
+    cursor = index;
+    const key = characters.children[cursor];
+    key.tabIndex = 0;
+    key.focus();
+}
+
+function appendCharacter(index) {
+    if (!proceed.disabled) return;
+    selectCharacter(index);
+    showInitials(playerName + characters.children[index].textContent);
+    if (!proceed.disabled) proceed.focus();
+}
+
+const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890";
+Array.from(alphabet).forEach((letter, i) => {
+    const button = document.createElement("button");
+    button.textContent = letter;
+    button.tabIndex = -1;
+    button.onclick = () => appendCharacter(i);
+    characters.append(button);
+});
+
+erase.onclick = () => {
+    showInitials(playerName.slice(0, -1));
+    selectCharacter(cursor);
+};
+proceed.onclick = () => {
+    document.getElementById("player").textContent = playerName;
+    entry.close();
+    currScene = 1;
+};
+
+entry.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -6, ArrowDown: 6 };
+    const key = event.key;
+    if (key in moves) {
+        event.preventDefault();
+        if (proceed.disabled) {
+            selectCharacter((cursor + moves[key] + alphabet.length) % alphabet.length);
+        } else {
+            (document.activeElement === proceed ? erase : proceed).focus();
+        }
+    } else if (key === "Backspace" || key === "Delete") {
+        event.preventDefault();
+        erase.click();
+    } else if (/^[a-z0-9]$/i.test(key)) {
+        event.preventDefault();
+        if (!event.repeat) appendCharacter(alphabet.indexOf(key.toUpperCase()));
+    } else if (event.repeat && (key === "Enter" || key === " ")) {
+        event.preventDefault();
+    }
+});
+
+const sheet = document.getElementById("sheet");
+for (let frame = 1; frame <= 10; frame++) {
+    const cell = document.createElement("section");
+    const title = document.createElement("header");
+    title.textContent = frame;
+    const boxes = document.createElement("div");
+    for (let j = 0; j < (frame === 10 ? 3 : 2); j++) {
+        boxes.append(document.createElement("span"));
+    }
+    cell.append(title, boxes, document.createElement("b"));
+    sheet.append(cell);
+}
+
 var createMainMenuScene = function() {
     mainMenuScene = new BABYLON.Scene(engine);
     mainMenuScene.createDefaultCameraOrLight(true, true, true);
@@ -109,7 +195,9 @@ var createMainMenuScene = function() {
     formatBtn(playBtn);
     playBtn.top = "42%";
     playBtn.onPointerUpObservable.add(function() {
-        currScene = 1;
+        showInitials("");
+        entry.showModal();
+        selectCharacter(0);
     });
     mainMenuGUI.addControl(playBtn);
 
@@ -188,30 +276,20 @@ var createCarSelectScene = function() {
     return carSelectScene;
 };
 
-// Count rolls immediately, including any strike/spare bonuses earned so far.
-function runningScore(frames) {
-    return frames.reduce((total, rolls, i) => {
-        const bonus = i === 9 ? 0 : rolls[0] === 10 ? 2 : rolls[0] + rolls[1] === 10 ? 1 : 0;
-        const following = frames.slice(i + 1, i + 3).flat();
-        return total + rolls.concat(following.slice(0, bonus)).reduce((sum, n) => sum + n, 0);
-    }, 0);
-}
-
 function updateBoard(done = false) {
     const board = document.getElementById("scoreboard");
     const rolls = frames[frames.length - 1];
     const status = done ? "Final" : "Frame " + frames.length + " | Roll " + (rolls.length + 1);
-    board.firstElementChild.textContent = status + "    |    Score: " + runningScore(frames);
-    const cells = board.lastElementChild.children;
+    board.firstElementChild.textContent = status + "    |    Score: " + Bowling.runningScore(frames);
+    const cells = sheet.querySelectorAll("section:not(:first-child)");
+    const totals = Bowling.frameTotals(frames, done);
     Array.from(cells).forEach((cell, i) => {
         const rolls = frames[i] || [];
-        const marks = rolls.map((n, j) => {
-            const second = j === 1 && rolls[0] !== 10 || j === 2 && rolls[0] === 10 && rolls[1] !== 10;
-            if (second && rolls[j - 1] + n === 10) return "/";
-            return n === 10 ? "X" : n || "-";
+        const marks = Bowling.rollMarks(rolls, i);
+        Array.from(cell.querySelectorAll("span")).forEach((box, j) => {
+            box.textContent = marks[j] ?? "";
         });
-        if (i < 9 && rolls[0] === 10) marks.unshift("-");
-        cell.textContent = marks.join(" | ");
+        cell.lastElementChild.textContent = totals[i] ?? "";
         cell.classList.toggle("current", !done && i === frames.length - 1);
     });
 }
@@ -383,19 +461,12 @@ function addGameLogic() {
                     count++;
                 }
             }
-            const rolls = frames[frames.length - 1];
-            rolls.push(count);
-            let reset = !pins.length;
-            if (frames.length === 10) {
-                done = rolls.length === 3 || (rolls.length === 2 && rolls[0] + rolls[1] < 10);
-            } else if (reset || rolls.length === 2) {
-                frames.push([]);
-                reset = true;
-            }
+            const result = Bowling.recordRoll(frames, count, pins.length);
+            done = result.done;
             updateBoard(done);
             if (!done) {
                 carMesh.dispose();
-                startRoll(reset);
+                startRoll(result.reset);
             }
         }
 
@@ -404,10 +475,7 @@ function addGameLogic() {
             if (done || elapsed) return;
             const body = carMesh.physicsImpostor;
             const velocity = body.getLinearVelocity();
-            if (keys.has("w")) velocity.z = Math.min(maxSpeed, velocity.z + 90 * step);
-            const direction = Number(keys.has("d")) - Number(keys.has("a"));
-            const x = carMesh.position.x;
-            velocity.x = (Math.max(-26, Math.min(26, x + direction * 45 * step)) - x) / step;
+            Bowling.drive(velocity, carMesh.position.x, keys, step);
             body.setLinearVelocity(velocity);
         });
         gameScene.onAfterPhysicsObservable.add(() => {
@@ -457,6 +525,8 @@ var activeScene = createMainMenuScene();
 engine.runRenderLoop(function() {
     activeScene.render();
     if (state != currScene) {
+        // All scenes share the canvas. Only the visible one should receive input.
+        activeScene.detachControl();
         state = currScene;
         switch (currScene) {
             case 0:

@@ -12,23 +12,64 @@
     <script src="https://cdn.jsdelivr.net/npm/babylonjs-gui@7.54.3/babylon.gui.min.js"></script>
 
     <style>
-        #scoreboard {
-            position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
-            width: min(94%, 620px); background: #071a36ed; color: white;
-            text-align: center; font: bold clamp(12px, 2vw, 18px) system-ui;
-            border-radius: 10px; padding: 8px 0; pointer-events: none;
-        }
-        #scoreboard div { display: grid; grid-template-columns: repeat(9, 1fr) 1.6fr; margin-top: 6px; counter-reset: frame; }
-        #scoreboard span { border-left: 1px solid #ffffff40; white-space: nowrap; }
         #score-toggle {
-            position: fixed; bottom: 16px; right: 16px; z-index: 1;
-            background: #071a36ed; color: white; border: 1px solid #ffffff50;
-            border-radius: 8px; padding: 10px 14px; font: 600 14px system-ui; cursor: pointer;
+            position: fixed;
+            top: calc(12px + env(safe-area-inset-top, 0px));
+            left: calc(12px + env(safe-area-inset-left, 0px));
+            z-index: 1;
+            background: #071a36ed;
+            color: white;
+            border: 1px solid #ffffff50;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font: 600 14px system-ui;
+            cursor: pointer;
         }
-        #score-toggle kbd { color: #071a36; background: #ffde66; padding: 2px 6px; border-radius: 4px; margin-right: 6px; }
-        @media (max-width: 480px) { #scoreboard div { grid-template-columns: repeat(5, 1fr); row-gap: 6px; } }
-        #scoreboard span::before { counter-increment: frame; content: counter(frame); display: block; font-size: 11px; color: #b4cbea; }
-        #scoreboard .current { color: #ffde66; background: #ffffff18; }
+        #score-toggle kbd {
+            background: #ffdb58;
+            color: #071a36;
+            padding: 2px 6px;
+            margin-right: 5px;
+            border-radius: 4px;
+        }
+        #scoreboard {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #071a36ed; color: white;
+            text-align: center; font: bold clamp(12px, 2vw, 18px) system-ui;
+            border-radius: 10px; padding: 8px 0 0; pointer-events: none;
+        }
+        #scoreboard { width: min(96%, 840px); overflow: hidden; }
+        #sheet { display: grid; grid-template-columns: 1.6fr repeat(9, 1fr) 1.4fr; margin-top: 8px; gap: 1px; font-size: clamp(10px, 2vw, 18px); }
+        #sheet section { background: #f5faff; color: #102440; }
+        #sheet header { background: #314663; color: white; padding: 4px 0; font-size: .85em; }
+        #sheet .current { background: #fff2bf; }
+        #sheet .current header { background: #ffda54; color: #102440; }
+        #sheet div { display: flex; justify-content: end; }
+        #sheet span { width: 35%; line-height: 1.5; height: 1.5em; border: solid #65758a; border-width: 0 0 1px 1px; }
+        #sheet b { display: block; line-height: 2; min-height: 2em; }
+        #sheet #player { line-height: 3.5; letter-spacing: .06em; }
+        #entry {
+            width: min(88vw, 390px); box-sizing: border-box; max-height: 94dvh;
+            padding: clamp(12px, 3vh, 26px); background: #06122a; color: #f2fbff;
+            border: 2px solid #51e6f9; border-radius: 16px; text-align: center;
+            font: bold 16px Consolas, monospace; box-shadow: 0 12px 70px #0009;
+        }
+        #entry::backdrop { background: #020819d9; }
+        #entry-title { margin: 0; color: #72efff; letter-spacing: .12em; font-size: 16px; }
+        #initials { display: flex; gap: 12px; justify-content: center; margin: 2vh auto; }
+        #initials span { width: 1.2em; height: 1.15em; border-bottom: 3px solid #557293;
+            font-size: clamp(28px, 6vh, 46px); color: #ffdb58; }
+        #initials .active { border-color: #ffdb58; }
+        #characters { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+        #entry button { font: inherit; cursor: pointer; color: inherit; background: #142a49;
+            border: 1px solid #2b4669; border-radius: 5px; min-height: 36px; }
+        #characters button { height: clamp(36px, 6vh, 46px); font-size: 21px; }
+        #entry button:disabled { opacity: .42; cursor: default; }
+        #entry button:enabled:hover { border-color: #72efff; }
+        #entry button:focus { outline: 2px solid #ffdb58; outline-offset: 0; background: #ffdb58; color: #06122a; }
+        #entry p { font: 13px/1.4 system-ui; color: #c6d9f4; margin: 12px 0; }
+        #actions { display: grid; grid-template-columns: 2fr 3fr; gap: 8px; margin-top: 14px; }
+        #actions #continue { background: #72efff; color: #06122a; }
         html,
         body {
             overflow: hidden;
@@ -39,6 +80,7 @@
         }
 
         #renderCanvas {
+            display: block;
             width: 100%;
             height: 100%;
             touch-action: none;
@@ -48,8 +90,22 @@
 
 <body>
     <button hidden id="score-toggle" aria-controls="scoreboard" aria-expanded="false" aria-keyshortcuts="F"><kbd>F</kbd> <span>Show scoreboard</span></button>
-    <aside id="scoreboard" hidden><strong aria-live="polite"></strong><div><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></aside>
+    <dialog id="entry" aria-labelledby="entry-title">
+        <h2 id="entry-title">ENTER YOUR INITIALS</h2>
+        <div id="initials" aria-live="polite" aria-atomic="true"><span></span><span></span><span></span></div>
+        <div id="characters" role="group" aria-label="Letters and numbers"></div>
+        <p>Type or tap a character, or use the arrow keys and Enter.</p>
+        <div id="actions">
+            <button id="erase" disabled>&larr; DEL</button>
+            <button id="continue" disabled>CHOOSE CAR &rsaquo;</button>
+        </div>
+    </dialog>
+    <aside id="scoreboard" hidden>
+        <strong aria-live="polite"></strong>
+        <div id="sheet"><section><header>Player</header><b id="player"></b></section></div>
+    </aside>
     <canvas id="renderCanvas"></canvas>
+    <script src="js/bowling.js"></script>
     <script src="js/engine.js"></script>
 </body>
 
