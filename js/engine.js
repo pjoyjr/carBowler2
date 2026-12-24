@@ -25,10 +25,35 @@ var carPHYSICS = { mass: 10, restitution: 0.0 };
 
 const vehicleNames = ["Classic", "Pickup", "Racer"];
 
+// Keep the small Blender exports in memory across the garage and gameplay scenes.
+const modelSources = new Map();
+function loadSource(name) {
+    if (!modelSources.has(name)) {
+        const request = fetch("obj/" + name.toLowerCase() + ".babylon")
+            .then(response => {
+                if (!response.ok) throw new Error("Cannot load " + name);
+                return response.text();
+            }).catch(() => {
+                modelSources.delete(name);
+                return null;
+            });
+        modelSources.set(name, request);
+    }
+    return modelSources.get(name);
+}
+loadSource("Car");
+loadSource("Pin");
+
+async function importModel(name, scene) {
+    const source = await loadSource(name);
+    if (!source) throw new Error("Cannot load " + name);
+    return BABYLON.SceneLoader.ImportMeshAsync(name, "", "data:" + source, scene, null, ".babylon");
+}
+
 async function createVehicle(scene, index) {
     const root = new BABYLON.TransformNode(vehicleNames[index], scene);
     if (index === 0) {
-        const model = await BABYLON.SceneLoader.ImportMeshAsync("Car", "obj/", "car.babylon", scene);
+        const model = await importModel("Car", scene);
         const classic = model.meshes[0];
         classic.parent = root;
         classic.scaling.set(3, 2, 5);
@@ -284,18 +309,28 @@ function createCarSelectScene() {
     shadow.material.diffuseTexture = shade;
     shadow.material.useAlphaFromDiffuseTexture = true;
     const previews = [];
+    const failed = new Set();
     function choose(offset) {
         carSelectNum = (carSelectNum + offset + vehicleNames.length) % vehicleNames.length;
         previews.forEach((model, i) => model.setEnabled(i === carSelectNum));
         document.getElementById("vehicle").textContent = vehicleNames[carSelectNum];
         document.getElementById("number").textContent = "0" + (carSelectNum + 1) + " / 03";
-        race.disabled = !previews[carSelectNum];
+        race.disabled = !previews[carSelectNum] && !failed.has(carSelectNum);
+        race.textContent = failed.has(carSelectNum) ? "Retry loading" : race.disabled ? "Loading…" : "Start game";
     }
-    vehicleNames.forEach(async (_, i) => {
-        previews[i] = await createVehicle(scene, i);
-        previews[i].rotation.y = Math.PI - .65;
+    async function loadPreview(i) {
+        failed.delete(i);
         choose(0);
-    });
+        try {
+            previews[i] = await createVehicle(scene, i);
+            previews[i].rotation.y = Math.PI - .65;
+        } catch (error) {
+            failed.add(i);
+            console.error(error);
+        }
+        choose(0);
+    }
+    vehicleNames.forEach((_, i) => loadPreview(i));
     scene.registerBeforeRender(() => {
         // The 2.4:1 bake fills the viewport until the car needs portrait clearance.
         const aspect = engine.getAspectRatio(camera);
@@ -309,7 +344,10 @@ function createCarSelectScene() {
     document.getElementById("previous").onclick = () => choose(-1);
     document.getElementById("next").onclick = () => choose(1);
     document.getElementById("back").onclick = () => currScene = 0;
-    race.onclick = () => currScene = 2;
+    race.onclick = () => {
+        if (failed.has(carSelectNum)) return loadPreview(carSelectNum);
+        currScene = 2;
+    };
     window.addEventListener("keydown", event => {
         if (state !== 1) return;
         if (event.key === "ArrowLeft") choose(-1);
@@ -395,7 +433,7 @@ function addGameLogic() {
     updateBoard();
     Promise.all([
         createVehicle(gameScene, carSelectNum),
-        BABYLON.SceneLoader.ImportMeshAsync("Pin", "obj/", "pin.babylon", gameScene)
+        importModel("Pin", gameScene)
     ]).then(([vehicle, rack]) => {
         car = vehicle;
         const template = rack.meshes[0];
@@ -495,6 +533,11 @@ function addGameLogic() {
             elapsed += step;
             if (elapsed >= 10) finishRoll();
         });
+    }).catch(error => {
+        console.error(error);
+        const loading = document.getElementById("loading");
+        loading.textContent = "Could not load the lane. Click to retry.";
+        loading.onclick = () => location.reload();
     });
 }
 
