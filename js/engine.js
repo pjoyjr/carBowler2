@@ -99,16 +99,77 @@ var formatBtn = function(button) {
 };
 
 const entry = document.getElementById("entry");
-const initials = document.getElementById("initials");
-initials.addEventListener("input", () => {
-    initials.value = initials.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3);
-    entry.querySelector("button").disabled = initials.value.length !== 3;
+const slots = document.querySelectorAll("#initials span");
+const characters = document.getElementById("characters");
+const erase = document.getElementById("erase");
+const proceed = document.getElementById("continue");
+let playerName = "";
+let cursor = 0;
+
+function showInitials(name) {
+    playerName = name;
+    slots.forEach((slot, i) => {
+        slot.textContent = name[i] || "";
+        slot.classList.toggle("active", i === name.length);
+    });
+    erase.disabled = !name.length;
+    proceed.disabled = name.length !== slots.length;
+}
+
+function selectCharacter(index) {
+    characters.children[cursor].tabIndex = -1;
+    cursor = index;
+    const key = characters.children[cursor];
+    key.tabIndex = 0;
+    key.focus();
+}
+
+function appendCharacter(index) {
+    if (!proceed.disabled) return;
+    selectCharacter(index);
+    showInitials(playerName + characters.children[index].textContent);
+    if (!proceed.disabled) proceed.focus();
+}
+
+const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890";
+Array.from(alphabet).forEach((letter, i) => {
+    const button = document.createElement("button");
+    button.textContent = letter;
+    button.tabIndex = -1;
+    button.onclick = () => appendCharacter(i);
+    characters.append(button);
 });
-entry.querySelector("form").addEventListener("submit", event => {
-    event.preventDefault();
-    document.getElementById("player").textContent = initials.value;
+
+erase.onclick = () => {
+    showInitials(playerName.slice(0, -1));
+    selectCharacter(cursor);
+};
+proceed.onclick = () => {
+    document.getElementById("player").textContent = playerName;
     entry.close();
     currScene = 1;
+};
+
+entry.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -6, ArrowDown: 6 };
+    const key = event.key;
+    if (key in moves) {
+        event.preventDefault();
+        if (proceed.disabled) {
+            selectCharacter((cursor + moves[key] + alphabet.length) % alphabet.length);
+        } else {
+            (document.activeElement === proceed ? erase : proceed).focus();
+        }
+    } else if (key === "Backspace" || key === "Delete") {
+        event.preventDefault();
+        erase.click();
+    } else if (/^[a-z0-9]$/i.test(key)) {
+        event.preventDefault();
+        if (!event.repeat) appendCharacter(alphabet.indexOf(key.toUpperCase()));
+    } else if (event.repeat && (key === "Enter" || key === " ")) {
+        event.preventDefault();
+    }
 });
 
 const sheet = document.getElementById("sheet");
@@ -135,9 +196,9 @@ var createMainMenuScene = function() {
     formatBtn(playBtn);
     playBtn.top = "42%";
     playBtn.onPointerUpObservable.add(function() {
-        initials.value = "";
-        entry.querySelector("button").disabled = true;
+        showInitials("");
         entry.showModal();
+        selectCharacter(0);
     });
     mainMenuGUI.addControl(playBtn);
 

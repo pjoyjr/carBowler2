@@ -13,7 +13,7 @@
 
     <style>
         #scoreboard {
-            position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
             background: #071a36ed; color: white;
             text-align: center; font: bold clamp(12px, 2vw, 18px) system-ui;
             border-radius: 10px; padding: 8px 0 0; pointer-events: none;
@@ -28,22 +28,28 @@
         #sheet span { width: 35%; line-height: 1.5; height: 1.5em; border: solid #65758a; border-width: 0 0 1px 1px; }
         #sheet b { display: block; line-height: 2; min-height: 2em; }
         #sheet #player { line-height: 3.5; letter-spacing: .06em; }
-        dialog { background: #081a38; color: white; border: 3px solid #66eeff; border-radius: 14px;
-            padding: 32px 24px; text-align: center; font: bold 16px monospace; box-shadow: 0 0 32px #00d5ff55; }
-        dialog::backdrop { background: #030b20cf; }
-        dialog label { display: block; color: #72efff; letter-spacing: .12em; }
-        dialog input { display: block; box-sizing: content-box; width: 4.5ch; padding: 0 0 0 .5ch; margin: 24px auto;
-            background: repeating-linear-gradient(90deg, #ffdb58 0 1ch, transparent 1ch 1.5ch) bottom center / 4.5ch 4px no-repeat;
-            color: #ffdb58; border: none; outline: none; font: bold 52px/1.4 monospace; letter-spacing: .5ch; }
-        dialog button { background: #ffdb58; color: #091938; border: 0; padding: 12px 20px; border-radius: 6px; font: inherit; cursor: pointer; }
-        dialog button:disabled { opacity: .45; cursor: default; }
-        dialog p { font-size: 13px; color: #c6d9f4; }
-        #score-toggle {
-            position: fixed; bottom: 16px; right: 16px; z-index: 1;
-            background: #071a36ed; color: white; border: 1px solid #ffffff50;
-            border-radius: 8px; padding: 10px 14px; font: 600 14px system-ui; cursor: pointer;
+        #entry {
+            width: min(88vw, 390px); box-sizing: border-box; max-height: 94dvh;
+            padding: clamp(12px, 3vh, 26px); background: #06122a; color: #f2fbff;
+            border: 2px solid #51e6f9; border-radius: 16px; text-align: center;
+            font: bold 16px Consolas, monospace; box-shadow: 0 12px 70px #0009;
         }
-        #score-toggle kbd { color: #071a36; background: #ffde66; padding: 2px 6px; border-radius: 4px; margin-right: 6px; }
+        #entry::backdrop { background: #020819d9; }
+        #entry-title { margin: 0; color: #72efff; letter-spacing: .12em; font-size: 16px; }
+        #initials { display: flex; gap: 12px; justify-content: center; margin: 2vh auto; }
+        #initials span { width: 1.2em; height: 1.15em; border-bottom: 3px solid #557293;
+            font-size: clamp(28px, 6vh, 46px); color: #ffdb58; }
+        #initials .active { border-color: #ffdb58; }
+        #characters { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+        #entry button { font: inherit; cursor: pointer; color: inherit; background: #142a49;
+            border: 1px solid #2b4669; border-radius: 5px; min-height: 36px; }
+        #characters button { height: clamp(36px, 6vh, 46px); font-size: 21px; }
+        #entry button:disabled { opacity: .42; cursor: default; }
+        #entry button:enabled:hover { border-color: #72efff; }
+        #entry button:focus { outline: 2px solid #ffdb58; outline-offset: 0; background: #ffdb58; color: #06122a; }
+        #entry p { font: 13px/1.4 system-ui; color: #c6d9f4; margin: 12px 0; }
+        #actions { display: grid; grid-template-columns: 2fr 3fr; gap: 8px; margin-top: 14px; }
+        #actions #continue { background: #72efff; color: #06122a; }
         html,
         body {
             overflow: hidden;
@@ -64,12 +70,14 @@
 <body>
     <button hidden id="score-toggle" aria-controls="scoreboard" aria-expanded="false" aria-keyshortcuts="F"><kbd>F</kbd> <span>Show scoreboard</span></button>
     <dialog id="entry" aria-labelledby="entry-title">
-        <form>
-            <label id="entry-title" for="initials">ENTER YOUR INITIALS</label>
-            <input id="initials" autofocus required pattern="[A-Z0-9]{3}" autocomplete="off" spellcheck="false" aria-describedby="entry-help">
-            <p id="entry-help">3 letters or numbers</p>
-            <button disabled>CHOOSE CAR &gt;</button>
-        </form>
+        <h2 id="entry-title">ENTER YOUR INITIALS</h2>
+        <div id="initials" aria-live="polite" aria-atomic="true"><span></span><span></span><span></span></div>
+        <div id="characters" role="group" aria-label="Letters and numbers"></div>
+        <p>Type or tap a character, or use the arrow keys and Enter.</p>
+        <div id="actions">
+            <button id="erase" disabled>&larr; DEL</button>
+            <button id="continue" disabled>CHOOSE CAR &rsaquo;</button>
+        </div>
     </dialog>
     <aside id="scoreboard" hidden>
         <strong aria-live="polite"></strong>
