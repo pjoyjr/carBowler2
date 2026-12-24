@@ -9,7 +9,6 @@
 
     <script defer src="https://cdn.jsdelivr.net/npm/cannon@0.6.2/build/cannon.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/babylonjs-materials@7.54.3/babylonjs.materials.min.js"></script>
 
     <link rel="stylesheet" href="arcade.css">
     <link rel="preload" as="image" href="texture/garage.png">
@@ -63,7 +62,7 @@
             <button class="go" id="race" disabled>Start game</button>
         </div>
     </nav>
-    <div id="loading" role="status" hidden>Setting up the lane&hellip;</div>
+    <div id="loading" role="status" hidden>Sunset Bay &middot; Setting up the lane&hellip;</div>
     <button hidden id="score-toggle" aria-controls="scoreboard" aria-expanded="false" aria-keyshortcuts="F"><kbd>F</kbd> <span>Show scoreboard</span></button>
     <dialog id="entry" aria-labelledby="entry-title">
         <h2 id="entry-title">ENTER YOUR INITIALS</h2>
@@ -82,6 +81,7 @@
     <canvas id="renderCanvas"></canvas>
     <script defer src="js/bowling.js"></script>
     <script defer src="js/menu.js"></script>
+    <script defer src="js/sunset.js"></script>
     <script defer src="js/course.js"></script>
     <script defer src="js/engine.js"></script>
 </body>

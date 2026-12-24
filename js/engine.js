@@ -318,50 +318,6 @@ function updateBoard(done = false) {
     });
 }
 
-var addStationaryObjects = function() {
-    //Function to add all non moving objects to scene
-
-    //scene and objects
-    var skybox, skyboxMaterial, ground, groundMaterial, water, waterMesh;
-    // Skybox
-    skybox = BABYLON.Mesh.CreateBox("skyBox", 1000.0, gameScene);
-    skyboxMaterial = new BABYLON.StandardMaterial("skyBox", gameScene);
-    skyboxMaterial.backFaceCulling = false;
-    skyboxMaterial.reflectionTexture = new BABYLON.CubeTexture("texture/TropicalSunnyDay", gameScene);
-    skyboxMaterial.reflectionTexture.coordinatesMode = BABYLON.Texture.SKYBOX_MODE;
-    skyboxMaterial.diffuseColor = new BABYLON.Color3(0, 0, 0);
-    skyboxMaterial.specularColor = new BABYLON.Color3(0, 0, 0);
-    skyboxMaterial.disableLighting = true;
-    skybox.material = skyboxMaterial;
-
-    // Ground
-    groundMaterial = new BABYLON.StandardMaterial("groundMaterial", gameScene);
-    groundMaterial.diffuseTexture = new BABYLON.Texture("texture/ground.jpg", gameScene);
-    groundMaterial.diffuseTexture.uScale = groundMaterial.diffuseTexture.vScale = 4;
-    ground = BABYLON.Mesh.CreateGround("ground", 512, 512, 32, gameScene, false);
-    ground.position.y = -1;
-    ground.material = groundMaterial;
-
-    // Water
-    waterMesh = BABYLON.Mesh.CreateGround("waterMesh", 512, 512, 32, gameScene, false);
-    water = new BABYLON.WaterMaterial("water", gameScene);
-    water.bumpTexture = new BABYLON.Texture("texture/waterbump.png", gameScene);
-    water.windForce = -45;
-    water.waveHeight = .5;
-    water.windDirection = new BABYLON.Vector2(0, 1);
-    water.waterColor = new BABYLON.Color3(0.6, 0.0, 0.6);
-    water.colorBlendFactor = 0.3;
-    water.bumpHeight = 0.1;
-    water.waveLength = 0.1;
-
-    water.addToRenderList(ground);
-    waterMesh.material = water;
-
-    ground.physicsImpostor = new BABYLON.PhysicsImpostor(ground, BABYLON.PhysicsImpostor.BoxImpostor,
-        { mass: 0, restitution: 0 }, gameScene);
-    islandMesh = buildCourse(gameScene);
-};
-
 function addGameLogic() {
     frames.splice(0, frames.length, []);
     const board = document.getElementById("scoreboard");
@@ -460,7 +416,7 @@ function addGameLogic() {
             car.rotation.x = 0;
             car.position.copyFrom(carMesh.position);
             cam.position.set(0, 40, -250);
-            cam.lockedTarget = carMesh;
+            cam.lockedTarget = new BABYLON.Vector3(0, 24, -155);
         }
 
         function finishRoll() {
@@ -497,6 +453,11 @@ function addGameLogic() {
         });
         gameScene.onAfterPhysicsObservable.add(() => {
             if (done) return;
+            if (!elapsed) {
+                const pos = carMesh.position;
+                cam.position.set(pos.x * .58, 40 + Math.max(0, pos.y - 16) * .55, pos.z - 70);
+                cam.lockedTarget.set(pos.x * .78, pos.y + 8, pos.z + 25);
+            }
             const distance = carMesh.position.z - car.position.z;
             for (const axle of car.metadata?.wheels || []) axle.rotation.x += distance / 1.5;
             car.position.copyFrom(carMesh.position);
@@ -532,7 +493,12 @@ var createGameScene = function() {
     cam.attachControl(canvas, true);
 
     light = new BABYLON.HemisphericLight("light1", new BABYLON.Vector3(0, 50, 0), gameScene);
-    light.intensity = .7;
+    cam.maxZ = 5000;
+    light.intensity = .88;
+    light.groundColor = new BABYLON.Color3(.28, .32, .48);
+    const sun = new BABYLON.DirectionalLight("golden hour", new BABYLON.Vector3(-.3, -.6, -1), gameScene);
+    sun.diffuse = new BABYLON.Color3(1, .68, .4);
+    sun.intensity = .65;
 
     //CREATE PHYSICS ENGINE
     var forceVector = new BABYLON.Vector3(0, -60, 0);
@@ -540,7 +506,8 @@ var createGameScene = function() {
     gameScene.enablePhysics(forceVector, physicsPlugin);
 
     gameScene.getPhysicsEngine().setSubTimeStep(step * 1000);
-    addStationaryObjects();
+    buildSunsetBay(gameScene);
+    islandMesh = buildCourse(gameScene);
     addGameLogic();
 
     return gameScene;
