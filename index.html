@@ -20,8 +20,35 @@
     <main id="home">
         <h1>Car<br><em>Bowling</em></h1>
         <button class="go" id="play" disabled>Loading</button>
-        <p class="controls"><kbd>W</kbd> Accelerate &nbsp; <kbd>A</kbd> <kbd>D</kbd> Steer</p>
+        <div class="menu-links">
+            <button id="scores-open">High scores</button>
+            <button id="settings-open">Settings</button>
+        </div>
+        <p class="controls"></p>
     </main>
+    <dialog class="panel" id="settings" aria-labelledby="settings-title">
+        <h2 id="settings-title">Settings</h2>
+        <h3>Audio</h3>
+        <div id="mixer"></div>
+        <h3>Controls</h3>
+        <div id="bindings"></div>
+        <p id="hint" role="status">Select a control to change its key.</p>
+        <footer><button id="defaults">Reset defaults</button><button class="accept">Done</button></footer>
+    </dialog>
+    <dialog class="panel" id="scores" aria-labelledby="scores-title">
+        <h2 id="scores-title">High scores</h2>
+        <h3>Top 10 &middot; This tab only</h3>
+        <ol id="ranking"></ol>
+        <p id="empty">Finish a game to post your first score.</p>
+        <footer><button class="accept">Back</button></footer>
+    </dialog>
+    <dialog class="panel" id="pause" aria-labelledby="pause-title">
+        <h2 id="pause-title">Paused</h2>
+        <p>Returning to the menu ends this game without saving a score.</p>
+        <footer><button id="quit">End game</button><button class="accept">Resume</button></footer>
+    </dialog>
+    <button hidden id="menu-open">Menu</button>
+    <button hidden id="boost" disabled></button>
     <nav hidden id="garage" aria-label="Choose your car">
         <button id="back">&larr; Back</button>
         <div class="badge">Driver &nbsp;<b id="driver"></b></div>
@@ -50,6 +77,7 @@
     </aside>
     <canvas id="renderCanvas"></canvas>
     <script defer src="js/bowling.js"></script>
+    <script defer src="js/menu.js"></script>
     <script defer src="js/engine.js"></script>
 </body>
 

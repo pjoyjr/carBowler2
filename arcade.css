@@ -144,3 +144,36 @@ button:disabled { opacity: .6; }
     #home { padding-bottom: 0; }
     #home:not([hidden]) { justify-content: center; }
 }
+
+.menu-links, .panel footer { display: flex; gap: 10px; margin-top: 22px; }
+.menu-links button, .panel button, #boost, #menu-open {
+    background: #06172bef; color: white; border: 1px solid #55f5ed88; border-radius: 7px;
+    padding: 11px 16px; font: bold 15px Arial, sans-serif;
+}
+.menu-links button:hover, .panel button:hover, #menu-open:hover { border-color: var(--ice); background: #164359; }
+.panel {
+    width: min(88vw, 410px); max-height: 90dvh; box-sizing: border-box; padding: 24px;
+    background: #06172b; color: white; border: 1px solid var(--ice); border-radius: 14px;
+}
+.panel::backdrop { background: #020b1bd9; }
+.panel h2 { margin: 0; font: italic 900 30px Arial; text-transform: uppercase; color: var(--cream); }
+.panel h3 { color: var(--ice); text-transform: uppercase; font-size: 13px; letter-spacing: .14em; }
+.panel label, #ranking li { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 7px 0; }
+.panel input { flex: 1; min-width: 0; accent-color: var(--orange); }
+.panel output { width: 4em; text-align: right; }
+.panel p { font: 14px/1.5 system-ui; color: #bed3e4; }
+.panel footer { justify-content: space-between; }
+.panel .accept, #boost:enabled { background: var(--orange); color: var(--night); border-color: var(--orange); }
+.panel .accept:hover, #boost:enabled:hover { background: var(--cream); }
+#bindings button { padding: 7px 12px; min-width: 110px; color: var(--ice); }
+#ranking { padding: 0; }
+#ranking li { padding: 9px 0; border-bottom: 1px solid #ffffff30; }
+#ranking b { color: var(--orange); }
+#menu-open, #boost { position: fixed; right: 12px; z-index: 1; }
+#menu-open { top: 12px; }
+#boost { bottom: 16px; text-transform: uppercase; }
+.controls { line-height: 2; white-space: pre-wrap; }
+@media (max-height: 520px) {
+    h1 { font-size: min(8vw, 13vh); }
+    .menu-links, .controls { margin-top: 12px; }
+}

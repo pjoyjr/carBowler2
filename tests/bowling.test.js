@@ -95,3 +95,14 @@ test("speed cap and both lane edges", () => {
         assert.equal(velocity.x, 0);
     }
 });
+
+test("boost accelerates faster and has a separate speed limit", () => {
+    const velocity = { x: 0, z: 0 };
+    const keys = new Set(["w"]);
+    for (let i = 0; i < 30; i++) drive(velocity, 0, keys, 1 / 120, true);
+    assert.equal(velocity.z, 45);
+    for (let i = 0; i < 90; i++) drive(velocity, 0, keys, 1 / 120, true);
+    assert.equal(velocity.z, 100);
+    drive(velocity, 0, keys, 1 / 120);
+    assert.equal(velocity.z, 88);
+});

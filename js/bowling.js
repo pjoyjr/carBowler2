@@ -49,9 +49,9 @@ const Bowling = (() => {
         return { done, reset };
     }
 
-    function drive(velocity, x, keys, step) {
-        const maxSpeed = 88;
-        if (keys.has("w")) velocity.z = Math.min(maxSpeed, velocity.z + 90 * step);
+    function drive(velocity, x, keys, step, boosting = false) {
+        if (boosting) velocity.z = Math.min(100, velocity.z + 180 * step);
+        else if (keys.has("w")) velocity.z = Math.min(88, velocity.z + 90 * step);
         const direction = Number(keys.has("d")) - Number(keys.has("a"));
         velocity.x = (Math.max(-26, Math.min(26, x + direction * 45 * step)) - x) / step;
     }
