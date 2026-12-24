@@ -76,7 +76,12 @@ body {
 body { background: var(--night); color: var(--cream); font: bold 16px Arial, sans-serif; }
 .title { background: #031327 url(texture/title.png) center / cover no-repeat; }
 .title canvas { visibility: hidden; }
-.workshop { background: radial-gradient(ellipse 24% 7% at 50% 66%, #000e, transparent), url(texture/garage.png) center / 100% 100% no-repeat; }
+.workshop {
+    background: #091728 url(texture/garage-baked.png) center / cover no-repeat;
+}
+@media (max-aspect-ratio: 36/49) {
+    .workshop { background-size: auto 136.1111vw; }
+}
 #home, #garage { position: fixed; inset: 0; z-index: 1; }
 #home { padding-left: 7vw; background: linear-gradient(90deg,#00112480, transparent 60%); }
 #home:not([hidden]) { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
@@ -118,12 +123,12 @@ button:disabled { opacity: .6; }
     #home { background: linear-gradient(0deg,#001025 0%,#001025ba 30%,transparent 70%); padding-bottom: 5vh; }
     #home:not([hidden]) { justify-content: end; }
     h1 { font-size: min(14vw,13vh); }
-    .workshop { background-size: 100% 100%, max(100%, 132vh) 100%; }
+
 }
 @media (max-width: 550px) {
     .selector { flex-wrap: wrap; width: 260px; justify-content: center; padding: 10px; gap: 6px; }
     #race { margin: 4px; width: 90%; }
-    .workshop { background-size: 100% 100%, auto 100%; background-position: center, center; background-color: var(--night); }
+
 }
 @media (max-height: 500px) {
     .selector { bottom: 1%; padding: 4px 10px; }
@@ -134,7 +139,7 @@ button:disabled { opacity: .6; }
     position: fixed; inset: 0; z-index: 2; color: var(--cream);
     font: italic 900 clamp(20px, 4vw, 48px) Arial, sans-serif;
     text-transform: uppercase;
-    background: linear-gradient(#021328aa, #021328ee), url(texture/garage.png) center / cover;
+    background: linear-gradient(#021328aa, #021328ee), url(texture/garage-baked.png) center / cover;
 }
 #loading:not([hidden]) { display: grid; place-items: center; }
 @media (max-height: 450px) {

@@ -260,13 +260,29 @@ function createCarSelectScene() {
 
     const scene = carSelectScene = new BABYLON.Scene(engine);
     scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
-    const camera = new BABYLON.FreeCamera("garage", new BABYLON.Vector3(13, 7, 21), scene);
+    const camera = new BABYLON.FreeCamera("garage", new BABYLON.Vector3(0, 7, -24.7), scene);
     camera.setTarget(new BABYLON.Vector3(0, -1, 0));
     const fill = new BABYLON.HemisphericLight("fill", BABYLON.Axis.Y, scene);
     fill.intensity = 1.25;
     const rim = new BABYLON.DirectionalLight("rim", new BABYLON.Vector3(1, -1, 1), scene);
     rim.diffuse = new BABYLON.Color3(.35, .9, 1);
     rim.intensity = .75;
+    // Only the vehicle and its contact shadow are rendered live.
+    const shadow = BABYLON.MeshBuilder.CreateGround("contact", { width: 10, height: 14 }, scene);
+    shadow.position.y = -5.01;
+    const shade = new BABYLON.DynamicTexture("contact falloff", 128, scene);
+    const ctx = shade.getContext();
+    const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gradient.addColorStop(0, "rgba(0,5,14,.95)");
+    gradient.addColorStop(.6, "rgba(0,5,14,.75)");
+    gradient.addColorStop(1, "rgba(0,5,14,0)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 128, 128);
+    shade.hasAlpha = true;
+    shade.update();
+    shadow.material = new BABYLON.StandardMaterial("contact", scene);
+    shadow.material.diffuseTexture = shade;
+    shadow.material.useAlphaFromDiffuseTexture = true;
     const previews = [];
     function choose(offset) {
         carSelectNum = (carSelectNum + offset + vehicleNames.length) % vehicleNames.length;
@@ -277,14 +293,18 @@ function createCarSelectScene() {
     }
     vehicleNames.forEach(async (_, i) => {
         previews[i] = await createVehicle(scene, i);
+        previews[i].rotation.y = Math.PI - .65;
         choose(0);
     });
     scene.registerBeforeRender(() => {
-        camera.fov = 2 * Math.atan(Math.max(.49, .36 / engine.getAspectRatio(camera)));
+        // The 2.4:1 bake fills the viewport until the car needs portrait clearance.
+        const aspect = engine.getAspectRatio(camera);
+        camera.fov = 2 * Math.atan(Math.max(.36 / aspect, .49 * Math.min(1, 2.4 / aspect)));
         const preview = previews[carSelectNum];
         if (preview && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
             preview.rotation.y += engine.getDeltaTime() * .00045;
         }
+        if (preview) shadow.rotation.y = preview.rotation.y;
     });
     document.getElementById("previous").onclick = () => choose(-1);
     document.getElementById("next").onclick = () => choose(1);
