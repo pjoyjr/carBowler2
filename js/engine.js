@@ -12,14 +12,6 @@ var state = 0;
 var carSelectNum = 0;
 var mainMenuScene, carSelectScene, gameScene;
 var bgLayer, playBtn, nextBtn, prevBtn, selectBtn, cam, light;
-var car1Angle = 210,
-    car2Angle = 330,
-    car3Angle = 90,
-    radius = 2.5;
-
-//temp objs for car select
-var pill, cube, cone;
-var carsArray = [pill, cube, cone];
 
 var car, carMesh;
 
@@ -32,38 +24,68 @@ let islandMesh, islandMeshMat;
 var pinPHYSICS = { mass: 5, restitution: 0.0 };
 var carPHYSICS = { mass: 10, restitution: 0.0 };
 
-var degToRadians = function(degrees) {
-    var radians = degrees * Math.PI / 180;
-    return radians;
-};
+const vehicleNames = ["Classic", "Pickup", "Racer"];
 
-var rotateCarSelectionPrev = function() {
-    car1Angle += 120;
-    car2Angle += 120;
-    car3Angle += 120;
-    carSelectNum = (carSelectNum - 1) % 3;
+async function createVehicle(scene, index) {
+    const root = new BABYLON.TransformNode(vehicleNames[index], scene);
+    if (index === 0) {
+        const model = await BABYLON.SceneLoader.ImportMeshAsync("Car", "obj/", "car.babylon", scene);
+        const classic = model.meshes[0];
+        classic.parent = root;
+        classic.scaling.set(3, 2, 5);
+        classic.position.y = -3;
+        return root;
+    }
 
-    cube.position.x = Math.cos(degToRadians(car1Angle)) * radius;
-    cube.position.z = Math.sin(degToRadians(car1Angle)) * radius - 1;
-    cone.position.x = Math.cos(degToRadians(car2Angle)) * radius;
-    cone.position.z = Math.sin(degToRadians(car2Angle)) * radius - 1;
-    pill.position.x = Math.cos(degToRadians(car3Angle)) * radius;
-    pill.position.z = Math.sin(degToRadians(car3Angle)) * radius - 1;
-};
-
-var rotateCarSelectionNext = function() {
-    car1Angle -= 120;
-    car2Angle -= 120;
-    car3Angle -= 120;
-    carSelectNum = (carSelectNum + 1) % 3;
-
-    cube.position.x = Math.cos(degToRadians(car1Angle)) * radius;
-    cube.position.z = Math.sin(degToRadians(car1Angle)) * radius - 1;
-    cone.position.x = Math.cos(degToRadians(car2Angle)) * radius;
-    cone.position.z = Math.sin(degToRadians(car2Angle)) * radius - 1;
-    pill.position.x = Math.cos(degToRadians(car3Angle)) * radius;
-    pill.position.z = Math.sin(degToRadians(car3Angle)) * radius - 1;
-};
+    const truck = index === 1;
+    function paint(hex) {
+        const mat = new BABYLON.StandardMaterial(hex, scene);
+        mat.diffuseColor = BABYLON.Color3.FromHexString(hex);
+        return mat;
+    }
+    const body = paint(truck ? "#F68C23" : "#00BBD0");
+    const rubber = paint("#171B28"), glass = paint("#214463"), trim = paint("#F1F5FF");
+    const red = paint("#FF3020");
+    function part(mesh, material, x, y, z) {
+        mesh.parent = root;
+        mesh.position.set(x, y, z);
+        mesh.material = material;
+        return mesh;
+    }
+    function box(material, width, height, depth, x, y, z) {
+        return part(BABYLON.MeshBuilder.CreateBox("panel", {width, height, depth}, scene), material, x, y, z);
+    }
+    const y = truck ? -2 : -3;
+    box(body, 6, truck ? 2.5 : 1.5, 10, 0, y, 0);
+    box(rubber, 6.2, .45, 10.2, 0, y - .7, 0);
+    box(glass, 5.3, truck ? 2.5 : 1.5, 4, 0, y + (truck ? 2.3 : 1.4), truck ? 1 : -.5);
+    box(body, 5.5, .35, 4.2, 0, y + (truck ? 3.6 : 2.2), truck ? 1 : -.5);
+    if (truck) {
+        box(rubber, 5, .2, 3.6, 0, y + 1.25, -3);
+        box(body, 6, 1, .4, 0, y + 1.7, -4.8);
+    } else {
+        box(rubber, 6.8, .35, 1, 0, y + 2, -4.5);
+    }
+    for (const side of [-1, 1]) {
+        if (truck) box(body, .5, 1, 4, side * 2.75, y + 1.7, -3);
+        else {
+            box(trim, .55, .1, 3.5, side * .6, y + .75, 3.25);
+            box(rubber, .25, 1.2, .5, side * 2, y + 1.35, -4.5);
+        }
+        box(red, 1.4, .55, .15, side * 2, y + .3, -5);
+        box(trim, 1.4, .55, .15, side * 2, y + .3, 5);
+        for (const z of [-3.2, 3.2]) {
+            const diameter = truck ? 3.4 : 2.4;
+            for (const hub of [false, true]) {
+                const wheel = BABYLON.MeshBuilder.CreateCylinder("wheel", {
+                    diameter: hub ? diameter * .55 : diameter, height: hub ? 1.25 : 1.2, tessellation: 24
+                }, scene);
+                part(wheel, hub ? trim : rubber, side * 3, diameter / 2 - 5, z).rotation.z = Math.PI / 2;
+            }
+        }
+    }
+    return root;
+}
 
 var formatBtn = function(button) {
     button.width = "35%";
@@ -103,24 +125,22 @@ var createCarSelectScene = function() {
     cam.attachControl(canvas, true);
     light = new BABYLON.HemisphericLight("light", new BABYLON.Vector3(0, 1, 0), carSelectScene);
 
-    cube = BABYLON.MeshBuilder.CreateBox("cube", { size: 2 }, carSelectScene);
-    cone = BABYLON.MeshBuilder.CreateCylinder("cone", { diameterTop: .25, height: 1, tessellation: 24 }, carSelectScene);
-    pill = BABYLON.MeshBuilder.CreateCapsule('pill', { radius: 0.5, height: 2 }, carSelectScene)
-    cube.position.x = Math.cos(degToRadians(car1Angle)) * radius;
-    cube.position.z = Math.sin(degToRadians(car1Angle)) * radius - 1;
-    cone.position.x = Math.cos(degToRadians(car2Angle)) * radius;
-    cone.position.z = Math.sin(degToRadians(car2Angle)) * radius - 1;
-    cone.rotation.x = 90;
-    cone.rotation.z = 90;
-    pill.position.x = Math.cos(degToRadians(car3Angle)) * radius;
-    pill.position.z = Math.sin(degToRadians(car3Angle)) * radius - 1;
-    pill.rotation.x = 90;
-    pill.rotation.z = -90;
-
-    carSelectScene.registerBeforeRender(function() {
-        cube.rotation.y += .005;
-        cone.rotation.y += .005;
-        pill.rotation.y += .005;
+    cam.position.set(12, 9, -19);
+    cam.detachControl();
+    const previews = [];
+    function choose(offset) {
+        carSelectNum = (carSelectNum + offset + vehicleNames.length) % vehicleNames.length;
+        previews.forEach((model, i) => model.setEnabled(i === carSelectNum));
+        selectBtn.textBlock.text = vehicleNames[carSelectNum];
+    }
+    vehicleNames.forEach(async (_, i) => {
+        const model = await createVehicle(carSelectScene, i);
+        previews[i] = model;
+        model.setEnabled(i === carSelectNum);
+    });
+    carSelectScene.registerBeforeRender(() => {
+        const preview = previews[carSelectNum];
+        if (preview) preview.rotation.y += engine.getDeltaTime() * .0005;
     });
 
     carSelectGUI = BABYLON.GUI.AdvancedDynamicTexture.CreateFullscreenUI("UI", true, carSelectScene);
@@ -137,6 +157,7 @@ var createCarSelectScene = function() {
     prevBtn.top = "20%";
     prevBtn.left = "-30%";
     formatBtn(selectBtn);
+    choose(0);
     selectBtn.top = "42%";
     formatBtn(backBtn);
     backBtn.top = "-42%";
@@ -144,11 +165,11 @@ var createCarSelectScene = function() {
     backBtn.width = "15%";
 
     prevBtn.onPointerUpObservable.add(function() {
-        rotateCarSelectionPrev();
+        choose(-1);
     });
 
     nextBtn.onPointerUpObservable.add(function() {
-        rotateCarSelectionNext();
+        choose(1);
     });
 
     backBtn.onPointerUpObservable.add(function() {
@@ -260,7 +281,8 @@ var addStationaryObjects = function() {
     rampMesh.material = rampMeshMat;
 
     //lane with ramp obj from blender
-    BABYLON.SceneLoader.ImportMesh("Lane", "obj/", "lane.babylon", gameScene,
+    // The exported lane references planks.jpg relative to the loader's root.
+    BABYLON.SceneLoader.ImportMesh("Lane", "texture/", "../obj/lane.babylon", gameScene,
         function(newMeshes) {
             lane = newMeshes[0];
             lane.position = new BABYLON.Vector3(0, 3, -100);
@@ -318,11 +340,11 @@ function addGameLogic() {
     const pins = [];
     let elapsed = 0, done = false;
     updateBoard();
-    Promise.all(["Car", "Pin"].map(name =>
-        BABYLON.SceneLoader.ImportMeshAsync(name, "obj/", name.toLowerCase() + ".babylon", gameScene)
-    )).then(([vehicle, rack]) => {
-        car = vehicle.meshes[0];
-        car.scaling.set(3, 3, 5);
+    Promise.all([
+        createVehicle(gameScene, carSelectNum),
+        BABYLON.SceneLoader.ImportMeshAsync("Pin", "obj/", "pin.babylon", gameScene)
+    ]).then(([vehicle, rack]) => {
+        car = vehicle;
         const template = rack.meshes[0];
         template.scaling.setAll(5);
         template.setEnabled(false);
