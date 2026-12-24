@@ -11,7 +11,7 @@ var currScene = 0;
 var state = 0;
 var carSelectNum = 0;
 var mainMenuScene, carSelectScene, gameScene;
-var bgLayer, playBtn, nextBtn, prevBtn, selectBtn, cam, light;
+var cam, light;
 
 var car, carMesh;
 
@@ -85,17 +85,6 @@ async function createVehicle(scene, index) {
     }
     return root;
 }
-
-var formatBtn = function(button) {
-    button.width = "35%";
-    button.height = "10%";
-    button.color = "white";
-    button.alpha = .8;
-    button.cornerRadius = 20;
-    button.background = "blue";
-    button.fontSize = "50px";
-    button.children[0].color = "white";
-};
 
 const entry = document.getElementById("entry");
 const slots = document.querySelectorAll("#initials span");
@@ -184,97 +173,77 @@ for (let frame = 1; frame <= 10; frame++) {
     sheet.append(cell);
 }
 
-var createMainMenuScene = function() {
-    mainMenuScene = new BABYLON.Scene(engine);
-    mainMenuScene.createDefaultCameraOrLight(true, true, true);
-
-    bgLayer = new BABYLON.Layer('', 'texture/bg.png', mainMenuScene, true);
-
-    mainMenuGUI = BABYLON.GUI.AdvancedDynamicTexture.CreateFullscreenUI("UI", true, mainMenuScene);
-    playBtn = BABYLON.GUI.Button.CreateSimpleButton("playBtn", "Play!");
-    formatBtn(playBtn);
-    playBtn.top = "42%";
-    playBtn.onPointerUpObservable.add(function() {
-        showInitials("");
-        entry.showModal();
-        selectCharacter(0);
-    });
-    mainMenuGUI.addControl(playBtn);
-
-    return mainMenuScene;
+const home = document.getElementById("home");
+const garage = document.getElementById("garage");
+const start = document.getElementById("play");
+const race = document.getElementById("race");
+start.disabled = false;
+start.textContent = "Play";
+start.onclick = () => {
+    showInitials("");
+    entry.showModal();
+    selectCharacter(0);
 };
 
-var createCarSelectScene = function() {
-    carSelectScene = new BABYLON.Scene(engine);
+function createMainMenuScene() {
+    home.hidden = false;
+    garage.hidden = true;
+    document.body.className = "title";
+    if (!mainMenuScene) {
+        mainMenuScene = new BABYLON.Scene(engine);
+        mainMenuScene.createDefaultCameraOrLight();
+    }
+    return mainMenuScene;
+}
 
-    carSelectScene.clearColor = BABYLON.Color3.Purple();
-    cam = new BABYLON.FreeCamera("cam", new BABYLON.Vector3(0, 10, 2), carSelectScene);
-    cam.lockedTarget = BABYLON.Vector3.Zero();
-    cam.attachControl(canvas, true);
-    light = new BABYLON.HemisphericLight("light", new BABYLON.Vector3(0, 1, 0), carSelectScene);
+function createCarSelectScene() {
+    home.hidden = true;
+    garage.hidden = false;
+    document.body.className = "workshop";
+    document.getElementById("driver").textContent = playerName;
+    if (carSelectScene) return carSelectScene;
 
-    cam.position.set(12, 9, -19);
-    cam.detachControl();
+    const scene = carSelectScene = new BABYLON.Scene(engine);
+    scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
+    const camera = new BABYLON.FreeCamera("garage", new BABYLON.Vector3(13, 7, 21), scene);
+    camera.setTarget(new BABYLON.Vector3(0, -1, 0));
+    const fill = new BABYLON.HemisphericLight("fill", BABYLON.Axis.Y, scene);
+    fill.intensity = 1.25;
+    const rim = new BABYLON.DirectionalLight("rim", new BABYLON.Vector3(1, -1, 1), scene);
+    rim.diffuse = new BABYLON.Color3(.35, .9, 1);
+    rim.intensity = .75;
     const previews = [];
     function choose(offset) {
         carSelectNum = (carSelectNum + offset + vehicleNames.length) % vehicleNames.length;
         previews.forEach((model, i) => model.setEnabled(i === carSelectNum));
-        selectBtn.textBlock.text = vehicleNames[carSelectNum];
+        document.getElementById("vehicle").textContent = vehicleNames[carSelectNum];
+        document.getElementById("number").textContent = "0" + (carSelectNum + 1) + " / 03";
+        race.disabled = !previews[carSelectNum];
     }
     vehicleNames.forEach(async (_, i) => {
-        const model = await createVehicle(carSelectScene, i);
-        previews[i] = model;
-        model.setEnabled(i === carSelectNum);
+        previews[i] = await createVehicle(scene, i);
+        choose(0);
     });
-    carSelectScene.registerBeforeRender(() => {
+    scene.registerBeforeRender(() => {
+        camera.fov = 2 * Math.atan(Math.max(.49, .36 / engine.getAspectRatio(camera)));
         const preview = previews[carSelectNum];
-        if (preview) preview.rotation.y += engine.getDeltaTime() * .0005;
+        if (preview && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            preview.rotation.y += engine.getDeltaTime() * .00045;
+        }
     });
-
-    carSelectGUI = BABYLON.GUI.AdvancedDynamicTexture.CreateFullscreenUI("UI", true, carSelectScene);
-    nextBtn = BABYLON.GUI.Button.CreateSimpleButton("nextBtn", ">");
-    prevBtn = BABYLON.GUI.Button.CreateSimpleButton("prevBtn", "<");
-    selectBtn = BABYLON.GUI.Button.CreateSimpleButton("selectBtn", "Select");
-    backBtn = BABYLON.GUI.Button.CreateSimpleButton("backBtn", "<");
-    formatBtn(nextBtn);
-    formatBtn(prevBtn);
-    nextBtn.width = "10%";
-    nextBtn.top = "20%";
-    nextBtn.left = "30%";
-    prevBtn.width = "10%";
-    prevBtn.top = "20%";
-    prevBtn.left = "-30%";
-    formatBtn(selectBtn);
+    document.getElementById("previous").onclick = () => choose(-1);
+    document.getElementById("next").onclick = () => choose(1);
+    document.getElementById("back").onclick = () => currScene = 0;
+    race.onclick = () => currScene = 2;
+    window.addEventListener("keydown", event => {
+        if (state !== 1) return;
+        if (event.key === "ArrowLeft") choose(-1);
+        if (event.key === "ArrowRight") choose(1);
+        if (event.key === "Escape") currScene = 0;
+    });
     choose(0);
-    selectBtn.top = "42%";
-    formatBtn(backBtn);
-    backBtn.top = "-42%";
-    backBtn.left = "-42%";
-    backBtn.width = "15%";
-
-    prevBtn.onPointerUpObservable.add(function() {
-        choose(-1);
-    });
-
-    nextBtn.onPointerUpObservable.add(function() {
-        choose(1);
-    });
-
-    backBtn.onPointerUpObservable.add(function() {
-        currScene = 0;
-    });
-
-    selectBtn.onPointerUpObservable.add(function() {
-        currScene = 2;
-    });
-
-    carSelectGUI.addControl(nextBtn);
-    carSelectGUI.addControl(prevBtn);
-    carSelectGUI.addControl(selectBtn);
-    carSelectGUI.addControl(backBtn);
-
-    return carSelectScene;
-};
+    return scene;
+}
 
 function updateBoard(done = false) {
     const board = document.getElementById("scoreboard");
@@ -471,6 +440,7 @@ function addGameLogic() {
         }
 
         startRoll(true);
+        gameScene.executeWhenReady(() => document.getElementById("loading").hidden = true);
         gameScene.onBeforePhysicsObservable.add(() => {
             if (done || elapsed) return;
             const body = carMesh.physicsImpostor;
@@ -494,6 +464,9 @@ function addGameLogic() {
 
 var createGameScene = function() {
 
+    garage.hidden = true;
+    document.body.className = "playing";
+    document.getElementById("loading").hidden = false;
     gameScene = new BABYLON.Scene(engine);
 
     //CREATE CAMERA & LIGHTING
@@ -520,6 +493,7 @@ var createGameScene = function() {
 
 var engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, disableWebGL2Support: false });
 
+BABYLON.SceneLoader.ShowLoadingScreen = false;
 var activeScene = createMainMenuScene();
 
 engine.runRenderLoop(function() {
