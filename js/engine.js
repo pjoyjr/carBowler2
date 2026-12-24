@@ -17,7 +17,7 @@ var car, carMesh;
 
 const step = 1 / 120;
 const frames = [[]];
-let islandMesh, islandMeshMat;
+let islandMesh;
 
 //physics info for pins and car
 var pinPHYSICS = { mass: 5, restitution: 0.0 };
@@ -32,7 +32,33 @@ async function createVehicle(scene, index) {
         const classic = model.meshes[0];
         classic.parent = root;
         classic.scaling.set(3, 2, 5);
-        classic.position.y = -3;
+        classic.position.y = -1.7;
+        const tire = paint("#151924"), alloy = paint("#D5E1E8"), cap = paint("#FF762C");
+        root.metadata = { wheels: [] };
+        for (const side of [-1, 1]) {
+            for (const z of [-3.15, 3.15]) {
+                const axle = new BABYLON.TransformNode("classic axle", scene);
+                axle.parent = root;
+                axle.position.set(side * 3, -3.5, z);
+                root.metadata.wheels.push(axle);
+                for (const [name, diameter, width, mat] of [
+                    ["tire", 3, 1.25, tire], ["rim", 2, 1.32, alloy],
+                    ["inset", 1.64, 1.36, tire], ["hub", .6, 1.48, cap]
+                ]) {
+                    const part = BABYLON.MeshBuilder.CreateCylinder(name, { diameter, height: width, tessellation: 32 }, scene);
+                    part.parent = axle;
+                    part.rotation.z = Math.PI / 2;
+                    part.material = mat;
+                }
+                for (let i = 0; i < 3; i++) {
+                    const spoke = BABYLON.MeshBuilder.CreateBox("spoke", { width: .08, height: 1.8, depth: .16 }, scene);
+                    spoke.parent = axle;
+                    spoke.position.x = side * .7;
+                    spoke.rotation.x = i * Math.PI / 3;
+                    spoke.material = alloy;
+                }
+            }
+        }
         return root;
     }
 
@@ -297,17 +323,6 @@ var addStationaryObjects = function() {
 
     //scene and objects
     var skybox, skyboxMaterial, ground, groundMaterial, water, waterMesh;
-    var lane, laneMesh, laneMeshMat;
-    var rampMesh, rampMeshMat;
-    var island, islandMat;
-    //alphas for testing
-    var laneMeshAlpha = 0;
-    var rampMeshAlpha = 0;
-    var islandMeshAlpha = 0;
-    var islandMatAlpha = 1; //leave at 1
-
-    var planksTexture = new BABYLON.Texture("texture/planks.jpg", gameScene);
-
     // Skybox
     skybox = BABYLON.Mesh.CreateBox("skyBox", 1000.0, gameScene);
     skyboxMaterial = new BABYLON.StandardMaterial("skyBox", gameScene);
@@ -342,55 +357,9 @@ var addStationaryObjects = function() {
     water.addToRenderList(ground);
     waterMesh.material = water;
 
-    //lane mesh for collision
-    laneMesh = BABYLON.MeshBuilder.CreateBox("laneMesh", { height: 10, width: 56, depth: 230 }, gameScene);
-    laneMesh.position = new BABYLON.Vector3(0, 5.75, -105);
-    laneMeshMat = new BABYLON.StandardMaterial(gameScene);
-    laneMeshMat.alpha = laneMeshAlpha;
-    laneMesh.material = laneMeshMat;
-    //ramp mesh for collisions
-    rampMesh = BABYLON.MeshBuilder.CreateBox("rampMesh", { height: 10, width: 56, depth: 70 }, gameScene);
-    rampMesh.position = new BABYLON.Vector3(0, 7.5, -11);
-    rampMesh.rotation.x = 31 * Math.PI / 40;
-    rampMeshMat = new BABYLON.StandardMaterial(gameScene);
-    rampMeshMat.alpha = rampMeshAlpha;
-    rampMesh.material = rampMeshMat;
-
-    //lane with ramp obj from blender
-    // The exported lane references planks.jpg relative to the loader's root.
-    BABYLON.SceneLoader.ImportMesh("Lane", "texture/", "../obj/lane.babylon", gameScene,
-        function(newMeshes) {
-            lane = newMeshes[0];
-            lane.position = new BABYLON.Vector3(0, 3, -100);
-            lane.scaling = new BABYLON.Vector3(30, 8, 120);
-            var copyMat = laneMeshMat;
-            copyMat.alpha = 1;
-            copyMat.diffuseTexture = planksTexture;
-            lane.material = copyMat;
-        });
-
-    //CREATE ISLAND FOR PINS
-    //island for collision and bounce
-    islandMesh = BABYLON.MeshBuilder.CreateBox("islandMesh", { height: 22, width: 70, depth: 70 }, gameScene);
-    islandMesh.position = new BABYLON.Vector3(0, 0, 170);
-    islandMeshMat = new BABYLON.StandardMaterial("islandMeshMat", gameScene);
-    islandMeshMat.diffuseColor = new BABYLON.Color3(0, 1, 0);
-    islandMeshMat.alpha = islandMeshAlpha;
-    islandMesh.material = islandMeshMat;
-
-    //island where pins pins sit on
-    island = BABYLON.MeshBuilder.CreateBox("island", { height: 14, width: 70, depth: 70 }, gameScene);
-    island.position = new BABYLON.Vector3(0, 0, 170);
-    islandMat = new BABYLON.StandardMaterial("islandMat", gameScene);
-    islandMat.alpha = islandMatAlpha;
-    islandMat.diffuseTexture = planksTexture;
-    island.material = islandMat;
-
-    //physics imposters
-    ground.physicsImpostor = new BABYLON.PhysicsImpostor(ground, BABYLON.PhysicsImpostor.BoxImpostor, { mass: 0, restitution: 0.0 }, gameScene);
-    islandMesh.physicsImpostor = new BABYLON.PhysicsImpostor(islandMesh, BABYLON.PhysicsImpostor.BoxImpostor, { mass: 0, restitution: 0.0 }, gameScene);
-    laneMesh.physicsImpostor = new BABYLON.PhysicsImpostor(laneMesh, BABYLON.PhysicsImpostor.BoxImpostor, { mass: 0, restitution: 0.0 }, gameScene);
-    rampMesh.physicsImpostor = new BABYLON.PhysicsImpostor(rampMesh, BABYLON.PhysicsImpostor.BoxImpostor, { mass: 0, restitution: 0.0 }, gameScene);
+    ground.physicsImpostor = new BABYLON.PhysicsImpostor(ground, BABYLON.PhysicsImpostor.BoxImpostor,
+        { mass: 0, restitution: 0 }, gameScene);
+    islandMesh = buildCourse(gameScene);
 };
 
 function addGameLogic() {
@@ -454,7 +423,10 @@ function addGameLogic() {
     ]).then(([vehicle, rack]) => {
         car = vehicle;
         const template = rack.meshes[0];
-        template.scaling.setAll(5);
+        // Blender's pin origin is near its neck. Fit the actual bounds to the collider.
+        const bounds = template.getBoundingInfo().boundingBox;
+        template.scaling.setAll(15 / bounds.extendSize.y);
+        template.position.copyFrom(bounds.center.multiply(template.scaling).negate());
         template.setEnabled(false);
 
         function startRoll(reset) {
@@ -485,6 +457,7 @@ function addGameLogic() {
                 if (!hit) Menu.sound("pins");
                 hit = true;
             });
+            car.rotation.x = 0;
             car.position.copyFrom(carMesh.position);
             cam.position.set(0, 40, -250);
             cam.lockedTarget = carMesh;
@@ -524,7 +497,13 @@ function addGameLogic() {
         });
         gameScene.onAfterPhysicsObservable.add(() => {
             if (done) return;
+            const distance = carMesh.position.z - car.position.z;
+            for (const axle of car.metadata?.wheels || []) axle.rotation.x += distance / 1.5;
             car.position.copyFrom(carMesh.position);
+            const velocity = carMesh.physicsImpostor.getLinearVelocity();
+            const pitch = car.position.z > -19 && car.position.z < 135 && velocity.z > 5
+                ? -Math.atan2(velocity.y, velocity.z) : 0;
+            car.rotation.x += (pitch - car.rotation.x) * .12;
             if (!elapsed && car.position.z < 25 && car.position.y > 5) return;
             if (!elapsed) {
                 boost.disabled = true;
