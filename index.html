@@ -12,6 +12,26 @@
     <script src="https://cdn.jsdelivr.net/npm/babylonjs-gui@7.54.3/babylon.gui.min.js"></script>
 
     <style>
+        #score-toggle {
+            position: fixed;
+            top: calc(12px + env(safe-area-inset-top, 0px));
+            left: calc(12px + env(safe-area-inset-left, 0px));
+            z-index: 1;
+            background: #071a36ed;
+            color: white;
+            border: 1px solid #ffffff50;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font: 600 14px system-ui;
+            cursor: pointer;
+        }
+        #score-toggle kbd {
+            background: #ffdb58;
+            color: #071a36;
+            padding: 2px 6px;
+            margin-right: 5px;
+            border-radius: 4px;
+        }
         #scoreboard {
             position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
             background: #071a36ed; color: white;
@@ -60,6 +80,7 @@
         }
 
         #renderCanvas {
+            display: block;
             width: 100%;
             height: 100%;
             touch-action: none;
