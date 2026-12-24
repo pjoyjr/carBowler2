@@ -559,6 +559,8 @@ var activeScene = createMainMenuScene();
 engine.runRenderLoop(function() {
     activeScene.render();
     if (state != currScene) {
+        // All scenes share the canvas. Only the visible one should receive input.
+        activeScene.detachControl();
         state = currScene;
         switch (currScene) {
             case 0:
