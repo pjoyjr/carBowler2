@@ -17,7 +17,7 @@ var car, carMesh;
 
 const step = 1 / 120;
 const frames = [[]];
-let islandMesh, islandMeshMat;
+let islandMesh;
 
 //physics info for pins and car
 var pinPHYSICS = { mass: 5, restitution: 0.0 };
@@ -32,7 +32,33 @@ async function createVehicle(scene, index) {
         const classic = model.meshes[0];
         classic.parent = root;
         classic.scaling.set(3, 2, 5);
-        classic.position.y = -3;
+        classic.position.y = -1.7;
+        const tire = paint("#151924"), alloy = paint("#D5E1E8"), cap = paint("#FF762C");
+        root.metadata = { wheels: [] };
+        for (const side of [-1, 1]) {
+            for (const z of [-3.15, 3.15]) {
+                const axle = new BABYLON.TransformNode("classic axle", scene);
+                axle.parent = root;
+                axle.position.set(side * 3, -3.5, z);
+                root.metadata.wheels.push(axle);
+                for (const [name, diameter, width, mat] of [
+                    ["tire", 3, 1.25, tire], ["rim", 2, 1.32, alloy],
+                    ["inset", 1.64, 1.36, tire], ["hub", .6, 1.48, cap]
+                ]) {
+                    const part = BABYLON.MeshBuilder.CreateCylinder(name, { diameter, height: width, tessellation: 32 }, scene);
+                    part.parent = axle;
+                    part.rotation.z = Math.PI / 2;
+                    part.material = mat;
+                }
+                for (let i = 0; i < 3; i++) {
+                    const spoke = BABYLON.MeshBuilder.CreateBox("spoke", { width: .08, height: 1.8, depth: .16 }, scene);
+                    spoke.parent = axle;
+                    spoke.position.x = side * .7;
+                    spoke.rotation.x = i * Math.PI / 3;
+                    spoke.material = alloy;
+                }
+            }
+        }
         return root;
     }
 
@@ -217,10 +243,10 @@ play.onclick = () => {
 function createMainMenuScene() {
     home.hidden = false;
     garage.hidden = true;
+    if (mainMenuScene) mainMenuScene.metadata.needsFrame = true;
     document.body.className = "title";
     if (!mainMenuScene) {
-        mainMenuScene = new BABYLON.Scene(engine);
-        mainMenuScene.createDefaultCameraOrLight();
+        mainMenuScene = createTitleScene(engine);
     }
     return mainMenuScene;
 }
@@ -234,13 +260,29 @@ function createCarSelectScene() {
 
     const scene = carSelectScene = new BABYLON.Scene(engine);
     scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
-    const camera = new BABYLON.FreeCamera("garage", new BABYLON.Vector3(13, 7, 21), scene);
+    const camera = new BABYLON.FreeCamera("garage", new BABYLON.Vector3(0, 7, -24.7), scene);
     camera.setTarget(new BABYLON.Vector3(0, -1, 0));
     const fill = new BABYLON.HemisphericLight("fill", BABYLON.Axis.Y, scene);
     fill.intensity = 1.25;
     const rim = new BABYLON.DirectionalLight("rim", new BABYLON.Vector3(1, -1, 1), scene);
     rim.diffuse = new BABYLON.Color3(.35, .9, 1);
     rim.intensity = .75;
+    // Only the vehicle and its contact shadow are rendered live.
+    const shadow = BABYLON.MeshBuilder.CreateGround("contact", { width: 10, height: 14 }, scene);
+    shadow.position.y = -5.01;
+    const shade = new BABYLON.DynamicTexture("contact falloff", 128, scene);
+    const ctx = shade.getContext();
+    const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gradient.addColorStop(0, "rgba(0,5,14,.95)");
+    gradient.addColorStop(.6, "rgba(0,5,14,.75)");
+    gradient.addColorStop(1, "rgba(0,5,14,0)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 128, 128);
+    shade.hasAlpha = true;
+    shade.update();
+    shadow.material = new BABYLON.StandardMaterial("contact", scene);
+    shadow.material.diffuseTexture = shade;
+    shadow.material.useAlphaFromDiffuseTexture = true;
     const previews = [];
     function choose(offset) {
         carSelectNum = (carSelectNum + offset + vehicleNames.length) % vehicleNames.length;
@@ -251,14 +293,18 @@ function createCarSelectScene() {
     }
     vehicleNames.forEach(async (_, i) => {
         previews[i] = await createVehicle(scene, i);
+        previews[i].rotation.y = Math.PI - .65;
         choose(0);
     });
     scene.registerBeforeRender(() => {
-        camera.fov = 2 * Math.atan(Math.max(.49, .36 / engine.getAspectRatio(camera)));
+        // The 2.4:1 bake fills the viewport until the car needs portrait clearance.
+        const aspect = engine.getAspectRatio(camera);
+        camera.fov = 2 * Math.atan(Math.max(.36 / aspect, .49 * Math.min(1, 2.4 / aspect)));
         const preview = previews[carSelectNum];
         if (preview && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
             preview.rotation.y += engine.getDeltaTime() * .00045;
         }
+        if (preview) shadow.rotation.y = preview.rotation.y;
     });
     document.getElementById("previous").onclick = () => choose(-1);
     document.getElementById("next").onclick = () => choose(1);
@@ -291,107 +337,6 @@ function updateBoard(done = false) {
         cell.classList.toggle("current", !done && i === frames.length - 1);
     });
 }
-
-var addStationaryObjects = function() {
-    //Function to add all non moving objects to scene
-
-    //scene and objects
-    var skybox, skyboxMaterial, ground, groundMaterial, water, waterMesh;
-    var lane, laneMesh, laneMeshMat;
-    var rampMesh, rampMeshMat;
-    var island, islandMat;
-    //alphas for testing
-    var laneMeshAlpha = 0;
-    var rampMeshAlpha = 0;
-    var islandMeshAlpha = 0;
-    var islandMatAlpha = 1; //leave at 1
-
-    var planksTexture = new BABYLON.Texture("texture/planks.jpg", gameScene);
-
-    // Skybox
-    skybox = BABYLON.Mesh.CreateBox("skyBox", 1000.0, gameScene);
-    skyboxMaterial = new BABYLON.StandardMaterial("skyBox", gameScene);
-    skyboxMaterial.backFaceCulling = false;
-    skyboxMaterial.reflectionTexture = new BABYLON.CubeTexture("texture/TropicalSunnyDay", gameScene);
-    skyboxMaterial.reflectionTexture.coordinatesMode = BABYLON.Texture.SKYBOX_MODE;
-    skyboxMaterial.diffuseColor = new BABYLON.Color3(0, 0, 0);
-    skyboxMaterial.specularColor = new BABYLON.Color3(0, 0, 0);
-    skyboxMaterial.disableLighting = true;
-    skybox.material = skyboxMaterial;
-
-    // Ground
-    groundMaterial = new BABYLON.StandardMaterial("groundMaterial", gameScene);
-    groundMaterial.diffuseTexture = new BABYLON.Texture("texture/ground.jpg", gameScene);
-    groundMaterial.diffuseTexture.uScale = groundMaterial.diffuseTexture.vScale = 4;
-    ground = BABYLON.Mesh.CreateGround("ground", 512, 512, 32, gameScene, false);
-    ground.position.y = -1;
-    ground.material = groundMaterial;
-
-    // Water
-    waterMesh = BABYLON.Mesh.CreateGround("waterMesh", 512, 512, 32, gameScene, false);
-    water = new BABYLON.WaterMaterial("water", gameScene);
-    water.bumpTexture = new BABYLON.Texture("texture/waterbump.png", gameScene);
-    water.windForce = -45;
-    water.waveHeight = .5;
-    water.windDirection = new BABYLON.Vector2(0, 1);
-    water.waterColor = new BABYLON.Color3(0.6, 0.0, 0.6);
-    water.colorBlendFactor = 0.3;
-    water.bumpHeight = 0.1;
-    water.waveLength = 0.1;
-
-    water.addToRenderList(ground);
-    waterMesh.material = water;
-
-    //lane mesh for collision
-    laneMesh = BABYLON.MeshBuilder.CreateBox("laneMesh", { height: 10, width: 56, depth: 230 }, gameScene);
-    laneMesh.position = new BABYLON.Vector3(0, 5.75, -105);
-    laneMeshMat = new BABYLON.StandardMaterial(gameScene);
-    laneMeshMat.alpha = laneMeshAlpha;
-    laneMesh.material = laneMeshMat;
-    //ramp mesh for collisions
-    rampMesh = BABYLON.MeshBuilder.CreateBox("rampMesh", { height: 10, width: 56, depth: 70 }, gameScene);
-    rampMesh.position = new BABYLON.Vector3(0, 7.5, -11);
-    rampMesh.rotation.x = 31 * Math.PI / 40;
-    rampMeshMat = new BABYLON.StandardMaterial(gameScene);
-    rampMeshMat.alpha = rampMeshAlpha;
-    rampMesh.material = rampMeshMat;
-
-    //lane with ramp obj from blender
-    // The exported lane references planks.jpg relative to the loader's root.
-    BABYLON.SceneLoader.ImportMesh("Lane", "texture/", "../obj/lane.babylon", gameScene,
-        function(newMeshes) {
-            lane = newMeshes[0];
-            lane.position = new BABYLON.Vector3(0, 3, -100);
-            lane.scaling = new BABYLON.Vector3(30, 8, 120);
-            var copyMat = laneMeshMat;
-            copyMat.alpha = 1;
-            copyMat.diffuseTexture = planksTexture;
-            lane.material = copyMat;
-        });
-
-    //CREATE ISLAND FOR PINS
-    //island for collision and bounce
-    islandMesh = BABYLON.MeshBuilder.CreateBox("islandMesh", { height: 22, width: 70, depth: 70 }, gameScene);
-    islandMesh.position = new BABYLON.Vector3(0, 0, 170);
-    islandMeshMat = new BABYLON.StandardMaterial("islandMeshMat", gameScene);
-    islandMeshMat.diffuseColor = new BABYLON.Color3(0, 1, 0);
-    islandMeshMat.alpha = islandMeshAlpha;
-    islandMesh.material = islandMeshMat;
-
-    //island where pins pins sit on
-    island = BABYLON.MeshBuilder.CreateBox("island", { height: 14, width: 70, depth: 70 }, gameScene);
-    island.position = new BABYLON.Vector3(0, 0, 170);
-    islandMat = new BABYLON.StandardMaterial("islandMat", gameScene);
-    islandMat.alpha = islandMatAlpha;
-    islandMat.diffuseTexture = planksTexture;
-    island.material = islandMat;
-
-    //physics imposters
-    ground.physicsImpostor = new BABYLON.PhysicsImpostor(ground, BABYLON.PhysicsImpostor.BoxImpostor, { mass: 0, restitution: 0.0 }, gameScene);
-    islandMesh.physicsImpostor = new BABYLON.PhysicsImpostor(islandMesh, BABYLON.PhysicsImpostor.BoxImpostor, { mass: 0, restitution: 0.0 }, gameScene);
-    laneMesh.physicsImpostor = new BABYLON.PhysicsImpostor(laneMesh, BABYLON.PhysicsImpostor.BoxImpostor, { mass: 0, restitution: 0.0 }, gameScene);
-    rampMesh.physicsImpostor = new BABYLON.PhysicsImpostor(rampMesh, BABYLON.PhysicsImpostor.BoxImpostor, { mass: 0, restitution: 0.0 }, gameScene);
-};
 
 function addGameLogic() {
     frames.splice(0, frames.length, []);
@@ -454,7 +399,10 @@ function addGameLogic() {
     ]).then(([vehicle, rack]) => {
         car = vehicle;
         const template = rack.meshes[0];
-        template.scaling.setAll(5);
+        // Blender's pin origin is near its neck. Fit the actual bounds to the collider.
+        const bounds = template.getBoundingInfo().boundingBox;
+        template.scaling.setAll(15 / bounds.extendSize.y);
+        template.position.copyFrom(bounds.center.multiply(template.scaling).negate());
         template.setEnabled(false);
 
         function startRoll(reset) {
@@ -485,9 +433,10 @@ function addGameLogic() {
                 if (!hit) Menu.sound("pins");
                 hit = true;
             });
+            car.rotation.x = 0;
             car.position.copyFrom(carMesh.position);
             cam.position.set(0, 40, -250);
-            cam.lockedTarget = carMesh;
+            cam.lockedTarget = new BABYLON.Vector3(0, 24, -155);
         }
 
         function finishRoll() {
@@ -524,7 +473,18 @@ function addGameLogic() {
         });
         gameScene.onAfterPhysicsObservable.add(() => {
             if (done) return;
+            if (!elapsed) {
+                const pos = carMesh.position;
+                cam.position.set(pos.x * .58, 40 + Math.max(0, pos.y - 16) * .55, pos.z - 70);
+                cam.lockedTarget.set(pos.x * .78, pos.y + 8, pos.z + 25);
+            }
+            const distance = carMesh.position.z - car.position.z;
+            for (const axle of car.metadata?.wheels || []) axle.rotation.x += distance / 1.5;
             car.position.copyFrom(carMesh.position);
+            const velocity = carMesh.physicsImpostor.getLinearVelocity();
+            const pitch = car.position.z > -19 && car.position.z < 135 && velocity.z > 5
+                ? -Math.atan2(velocity.y, velocity.z) : 0;
+            car.rotation.x += (pitch - car.rotation.x) * .12;
             if (!elapsed && car.position.z < 25 && car.position.y > 5) return;
             if (!elapsed) {
                 boost.disabled = true;
@@ -553,7 +513,12 @@ var createGameScene = function() {
     cam.attachControl(canvas, true);
 
     light = new BABYLON.HemisphericLight("light1", new BABYLON.Vector3(0, 50, 0), gameScene);
-    light.intensity = .7;
+    cam.maxZ = 5000;
+    light.intensity = .88;
+    light.groundColor = new BABYLON.Color3(.28, .32, .48);
+    const sun = new BABYLON.DirectionalLight("golden hour", new BABYLON.Vector3(-.3, -.6, -1), gameScene);
+    sun.diffuse = new BABYLON.Color3(1, .68, .4);
+    sun.intensity = .65;
 
     //CREATE PHYSICS ENGINE
     var forceVector = new BABYLON.Vector3(0, -60, 0);
@@ -561,7 +526,8 @@ var createGameScene = function() {
     gameScene.enablePhysics(forceVector, physicsPlugin);
 
     gameScene.getPhysicsEngine().setSubTimeStep(step * 1000);
-    addStationaryObjects();
+    buildSunsetBay(gameScene);
+    islandMesh = buildCourse(gameScene);
     addGameLogic();
 
     return gameScene;
@@ -574,7 +540,7 @@ var activeScene = createMainMenuScene();
 
 engine.runRenderLoop(function() {
     if (state === 2 && document.getElementById("pause").open) return;
-    activeScene.render();
+    if (activeScene !== mainMenuScene || mainMenuScene.metadata.needsFrame) activeScene.render();
     if (state != currScene) {
         // All scenes share the canvas. Only the visible one should receive input.
         activeScene.detachControl();
@@ -596,4 +562,5 @@ engine.runRenderLoop(function() {
 // Resize
 window.addEventListener("resize", function() {
     engine.resize();
+    mainMenuScene.metadata.needsFrame = true;
 });
