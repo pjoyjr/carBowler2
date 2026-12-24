@@ -16,24 +16,28 @@
 </head>
 
 <body class="title">
-    <button hidden id="studio" aria-label="93 Productions. Continue to initials">93 Productions</button>
+    <button hidden id="studio" aria-label="93 Productions. Continue to main menu">93 Productions</button>
     <main id="home">
         <h1>Car<br><em>Bowling</em></h1>
-        <button class="go" id="play" disabled>Loading</button>
-        <div class="menu-links">
-            <button id="scores-open">High scores</button>
+        <button class="go" id="start" disabled>Press Start Here</button>
+        <nav hidden id="main-menu" aria-label="Main menu">
+            <button id="play">Play</button>
+            <button id="scores-open">High Scores</button>
             <button id="settings-open">Settings</button>
-        </div>
-        <p class="controls"></p>
+            <button id="controls-open">Controls</button>
+        </nav>
     </main>
     <dialog class="panel" id="settings" aria-labelledby="settings-title">
         <h2 id="settings-title">Settings</h2>
         <h3>Audio</h3>
         <div id="mixer"></div>
-        <h3>Controls</h3>
+        <footer><button id="audio-defaults">Reset audio</button><button class="accept">Done</button></footer>
+    </dialog>
+    <dialog class="panel" id="controls" aria-labelledby="controls-title">
+        <h2 id="controls-title">Controls</h2>
         <div id="bindings"></div>
         <p id="hint" role="status">Select a control to change its key.</p>
-        <footer><button id="defaults">Reset defaults</button><button class="accept">Done</button></footer>
+        <footer><button id="defaults">Reset controls</button><button class="accept">Done</button></footer>
     </dialog>
     <dialog class="panel" id="scores" aria-labelledby="scores-title">
         <h2 id="scores-title">High scores</h2>

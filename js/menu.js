@@ -29,7 +29,7 @@ const Menu = (() => {
     }, true);
 
     const label = key => key === " " ? "Space" : key.toUpperCase();
-    const settings = get("settings");
+    const controls = get("controls");
     const hint = get("hint");
     let binding = null;
     function refresh() {
@@ -39,13 +39,6 @@ const Menu = (() => {
         get("score-toggle").firstElementChild.textContent = label(keys.Scoreboard);
         get("score-toggle").setAttribute("aria-keyshortcuts", keys.Scoreboard === " " ? "Space" : keys.Scoreboard);
         get("boost").textContent = label(keys.Boost) + "  /  Boost";
-        const controls = document.querySelector(".controls");
-        controls.replaceChildren();
-        for (const action of ["Accelerate", "Left", "Right", "Boost"]) {
-            const key = document.createElement("kbd");
-            key.textContent = label(keys[action]);
-            controls.append(key, " " + action + "  ");
-        }
     }
     function save() {
         try { localStorage.setItem("bowling.settings", JSON.stringify({ keys, levels })); } catch {}
@@ -89,8 +82,8 @@ const Menu = (() => {
         hint.textContent = "Select a control to change its key.";
         refresh();
     }
-    settings.onclose = cancelBinding;
-    settings.addEventListener("keydown", event => {
+    controls.onclose = cancelBinding;
+    controls.addEventListener("keydown", event => {
         if (!binding || event.key === "Tab") return;
         event.preventDefault();
         if (event.key === "Escape") return cancelBinding();
@@ -110,15 +103,19 @@ const Menu = (() => {
     });
     get("defaults").onclick = () => {
         Object.assign(keys, defaults);
+        cancelBinding();
+        save();
+    };
+    get("audio-defaults").onclick = () => {
         for (const [channel, level] of Object.entries({ Master: 80, Effects: 75, UI: 60 })) {
             const slider = get("level-" + channel);
             slider.value = level;
             slider.oninput();
         }
-        cancelBinding();
         save();
     };
-    get("settings-open").onclick = () => settings.showModal();
+    get("settings-open").onclick = () => get("settings").showModal();
+    get("controls-open").onclick = () => controls.showModal();
     document.querySelectorAll(".accept").forEach(button => {
         button.onclick = () => button.closest("dialog").close();
     });
@@ -135,18 +132,22 @@ const Menu = (() => {
         });
         get("scores").showModal();
     };
+    function returnToMenu() {
+        history.replaceState(null, "", "#menu");
+        location.reload();
+    }
     function finish(player, score, car) {
         scores.push({ player, score, car });
         scores.sort((a, b) => b.score - a.score);
         scores.splice(10);
         try { sessionStorage.setItem("bowling.scores", JSON.stringify(scores)); } catch {}
         get("menu-open").textContent = "Main menu";
-        get("menu-open").onclick = () => location.reload();
+        get("menu-open").onclick = returnToMenu;
         get("boost").hidden = true;
         if (get("scoreboard").hidden) get("score-toggle").click();
     }
     get("menu-open").onclick = () => get("pause").showModal();
-    get("quit").onclick = () => location.reload();
+    get("quit").onclick = returnToMenu;
     refresh();
     return { keys, sound, finish };
 })();

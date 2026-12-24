@@ -175,10 +175,12 @@ for (let frame = 1; frame <= 10; frame++) {
 
 const home = document.getElementById("home");
 const garage = document.getElementById("garage");
-const start = document.getElementById("play");
+const start = document.getElementById("start");
+const mainMenu = document.getElementById("main-menu");
+const play = document.getElementById("play");
 const race = document.getElementById("race");
 start.disabled = false;
-start.textContent = "Play";
+start.focus({ preventScroll: true });
 const studio = document.getElementById("studio");
 let studioTimer;
 start.onclick = () => {
@@ -193,10 +195,21 @@ function finishIntro() {
     clearTimeout(studioTimer);
     studio.hidden = true;
     home.hidden = false;
+    start.hidden = true;
+    mainMenu.hidden = false;
+    play.focus({ preventScroll: true });
+}
+
+if (location.hash === "#menu") {
+    history.replaceState(null, "", location.pathname + location.search);
+    finishIntro();
+}
+
+play.onclick = () => {
     showInitials("");
     entry.showModal();
     selectCharacter(0);
-}
+};
 
 function createMainMenuScene() {
     home.hidden = false;
